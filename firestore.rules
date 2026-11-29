@@ -28,6 +28,7 @@ service cloud.firestore {
     //   - unit: string (required, 1..50 chars)
     //   - description: string (optional, <= 2000 chars)
     //   - location: string (optional, <= 200 chars)
+    //   - imageUrl: string (optional, <= 150000 chars)
     //   - status: string (required, 'active' | 'maintenance' | 'discontinued')
     //   - createdAt: string (optional, <= 64 chars)
     //   - updatedAt: string (optional, <= 64 chars)
@@ -128,6 +129,7 @@ service cloud.firestore {
           'unit',
           'description',
           'location',
+          'imageUrl',
           'status',
           'createdAt',
           'updatedAt'
@@ -147,6 +149,7 @@ service cloud.firestore {
         && isValidString(data.unit, 1, 50)
         && isValidOptionalString(data, 'description', 0, 2000)
         && isValidOptionalString(data, 'location', 0, 200)
+        && isValidOptionalString(data, 'imageUrl', 0, 150000)
         && data.status in ['active', 'maintenance', 'discontinued']
         && isValidOptionalString(data, 'createdAt', 1, 64)
         && isValidOptionalString(data, 'updatedAt', 1, 64);
@@ -290,9 +293,8 @@ service cloud.firestore {
         && (isAdmin()
           || (signedIn()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-            && resource.data.status in ['available', 'borrowed']
-            && request.resource.data.status in ['available', 'borrowed']
-            && request.resource.data.status != resource.data.status));
+            && ((resource.data.status == 'available' && request.resource.data.status == 'borrowed')
+              || (resource.data.status == 'borrowed' && request.resource.data.status in ['available', 'maintenance']))));
       allow delete: if isAdmin();
     }
 
@@ -310,7 +312,7 @@ service cloud.firestore {
         && (isAdmin()
           || (signedIn()
             && resource.data.firebaseUid == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'actualReturnDate', 'updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'actualReturnDate', 'notes', 'updatedAt'])
             && resource.data.status in ['borrowed', 'overdue']
             && request.resource.data.status == 'returned'));
       allow delete: if false;

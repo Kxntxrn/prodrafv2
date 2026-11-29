@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Item } from '../lib/db';
 
 interface ItemModalProps {
@@ -9,6 +9,39 @@ interface ItemModalProps {
   onWarning: (message: string) => void;
 }
 
+function resizeImageToDataUrl(file: File, maxDim = 480): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('อ่านไฟล์รูปภาพไม่สำเร็จ'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('ไฟล์นี้ไม่ใช่รูปภาพที่รองรับ'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('ไม่สามารถประมวลผลรูปภาพได้'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        if (dataUrl.length > 145_000) {
+          resolve(canvas.toDataURL('image/jpeg', 0.5));
+          return;
+        }
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: ItemModalProps) {
   const [name, setName] = useState(editingItem?.name ?? '');
   const [category, setCategory] = useState<Item['category']>(editingItem?.category ?? 'other');
@@ -16,7 +49,19 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
   const [unit, setUnit] = useState(editingItem?.unit ?? 'ชิ้น');
   const [description, setDescription] = useState(editingItem?.description ?? '');
   const [location, setLocation] = useState(editingItem?.location ?? '');
+  const [imageUrl, setImageUrl] = useState(editingItem?.imageUrl ?? '');
   const [status, setStatus] = useState<Item['status']>(editingItem?.status ?? 'active');
+
+  const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const resized = await resizeImageToDataUrl(file);
+      setImageUrl(resized);
+    } catch (err) {
+      onWarning(err instanceof Error ? err.message : 'อัปโหลดรูปไม่สำเร็จ');
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -38,6 +83,7 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
         unit,
         description,
         location,
+        imageUrl: imageUrl.trim(),
         status,
       },
       editingItem?._id || null,
@@ -46,10 +92,10 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
 
   return (
     <div className="modal-overlay">
-      <div className="modal-content">
+      <div className="modal-content" style={{ maxHeight: '92vh', overflowY: 'auto' }}>
         <div className="modal-header">
           <h3 className="modal-title">
-            {editingItem ? '✏️ แก้ไขข้อมูลพัสดุอุปกรณ์' : '➕ เพิ่มอุปกรณ์ชิ้นใหม่เข้าระบบ'}
+            {editingItem ? 'แก้ไขข้อมูลพัสดุอุปกรณ์' : 'เพิ่มอุปกรณ์ชิ้นใหม่เข้าระบบ'}
           </h3>
           <button className="close-btn" onClick={onClose}>
             ×
@@ -57,6 +103,49 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
         </div>
 
         <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label className="form-label">รูปภาพอุปกรณ์ (อัปโหลดหรือวางลิงก์รูป)</label>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+              {imageUrl && (
+                <img
+                  src={imageUrl}
+                  alt="ตัวอย่างรูปอุปกรณ์"
+                  style={{
+                    width: '64px',
+                    height: '64px',
+                    objectFit: 'cover',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border-color)',
+                  }}
+                />
+              )}
+              <label
+                className="btn-sm btn-edit"
+                style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+              >
+                อัปโหลดรูป
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              {imageUrl && (
+                <button type="button" className="btn-sm btn-delete" onClick={() => setImageUrl('')}>
+                  ลบรูป
+                </button>
+              )}
+            </div>
+            <input
+              type="url"
+              className="form-input"
+              placeholder="หรือวางลิงก์รูปภาพ https://..."
+              value={imageUrl.startsWith('data:') ? '' : imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+            />
+          </div>
+
           <div className="form-group">
             <label className="form-label">ชื่อสินค้า/พัสดุอุปกรณ์</label>
             <input
@@ -77,11 +166,11 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
                 value={category}
                 onChange={(e) => setCategory(e.target.value as Item['category'])}
               >
-                <option value="equipment">Equipment (ครุภัณฑ์)</option>
-                <option value="tool">Tool (เครื่องมือ)</option>
-                <option value="book">Book (หนังสือ)</option>
-                <option value="device">Device (อุปกรณ์ไอที)</option>
-                <option value="other">Other (อื่นๆ)</option>
+                <option value="equipment">อุปกรณ์ (Equipment)</option>
+                <option value="tool">เครื่องมือ (Tool)</option>
+                <option value="book">หนังสือ (Book)</option>
+                <option value="device">อิเล็กทรอนิกส์ (Device)</option>
+                <option value="other">อื่นๆ (Other)</option>
               </select>
             </div>
 
@@ -145,8 +234,8 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
             />
           </div>
 
-          <div className="flex-end" style={{ marginTop: '24px' }}>
-            <button type="button" className="nav-btn" onClick={onClose}>
+          <div className="flex-end" style={{ marginTop: '20px' }}>
+            <button type="button" className="btn-sm btn-edit" onClick={onClose}>
               ยกเลิก
             </button>
             <button
@@ -155,7 +244,7 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
               style={{ width: 'auto', padding: '10px 24px' }}
               disabled={loading}
             >
-              💾 บันทึกข้อมูล
+              บันทึกข้อมูล
             </button>
           </div>
         </form>

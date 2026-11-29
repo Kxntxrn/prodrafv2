@@ -124,6 +124,14 @@ export function InventoryPage({ items, userName, onSelectItem }: InventoryPagePr
           <div className="item-grid">
             {visibleItems.map((item) => (
               <div key={item._id} className="item-card" onClick={() => onSelectItem(item._id)}>
+                {item.imageUrl && (
+                  <img
+                    src={item.imageUrl}
+                    alt={item.name}
+                    className="item-card-thumb"
+                    loading="lazy"
+                  />
+                )}
                 <div className="item-card-header">
                   <span className="item-category-badge">{getCategoryLabel(item.category)}</span>
                   <span

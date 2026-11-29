@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { Borrowing } from '../lib/db';
+import { ReturnConditionModal } from '../components/ReturnConditionModal';
 import {
   formatDate,
   getEffectiveBorrowStatus,
@@ -10,16 +12,23 @@ import {
 interface MyBorrowingsPageProps {
   borrowings: Borrowing[];
   loading: boolean;
-  onReturn: (borrowingId: string) => Promise<void>;
+  onReturn: (
+    borrowingId: string,
+    unitId?: string,
+    condition?: 'normal' | 'damaged',
+    returnNote?: string,
+  ) => Promise<void>;
 }
 
 export function MyBorrowingsPage({ borrowings, loading, onReturn }: MyBorrowingsPageProps) {
+  const [returningBorrow, setReturningBorrow] = useState<Borrowing | null>(null);
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">ประวัติการยืมสินค้าของฉัน</h1>
-          <p className="page-subtitle">แสดงรายการยืมและกดคืนอุปกรณ์ได้ด้วยตัวเองทันที</p>
+          <p className="page-subtitle">แสดงรายการยืมและกดคืนอุปกรณ์พร้อมแจ้งสภาพได้ทันที</p>
         </div>
       </div>
 
@@ -91,7 +100,7 @@ export function MyBorrowingsPage({ borrowings, loading, onReturn }: MyBorrowings
                     <button
                       className="btn-sm btn-approve"
                       disabled={loading}
-                      onClick={() => onReturn(borrow._id)}
+                      onClick={() => setReturningBorrow(borrow)}
                     >
                       คืนอุปกรณ์
                     </button>
@@ -101,6 +110,21 @@ export function MyBorrowingsPage({ borrowings, loading, onReturn }: MyBorrowings
             );
           })}
         </div>
+      )}
+
+      {returningBorrow && (
+        <ReturnConditionModal
+          itemLabel={returningBorrow.items
+            .map((i) => `${i.itemName}${i.serialNumber ? ` [${i.serialNumber}]` : ''}`)
+            .join(', ')}
+          loading={loading}
+          onClose={() => setReturningBorrow(null)}
+          onConfirm={async (condition, note) => {
+            const targetId = returningBorrow._id;
+            setReturningBorrow(null);
+            await onReturn(targetId, undefined, condition, note);
+          }}
+        />
       )}
     </div>
   );

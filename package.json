@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm --prefix frontend run dev",
+    "test": "npm --prefix frontend run test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

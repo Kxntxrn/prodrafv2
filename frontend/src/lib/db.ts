@@ -26,6 +26,7 @@ export interface Item {
   unit: string;
   description?: string;
   location?: string;
+  imageUrl?: string;
   status: 'active' | 'maintenance' | 'discontinued';
   createdAt: string;
 }
@@ -153,6 +154,22 @@ export async function syncUser(firebaseUser: FirebaseUser, recordLogin = false):
       );
     }
     return profile;
+  } catch (error) {
+    asAppError(error);
+  }
+}
+
+export async function updateUserProfile(
+  uid: string,
+  fields: { displayName: string; phone: string; department: string },
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      displayName: fields.displayName.trim(),
+      phone: fields.phone.trim(),
+      department: fields.department.trim(),
+      updatedAt: new Date().toISOString(),
+    });
   } catch (error) {
     asAppError(error);
   }
@@ -352,8 +369,11 @@ export async function autoReturnBorrowing(input: {
   borrowingId: string;
   user: AppUser;
   unitId?: string;
+  condition?: 'normal' | 'damaged';
+  returnNote?: string;
 }): Promise<void> {
   try {
+    const isDamaged = input.condition === 'damaged';
     // Resolve linked unitId before transaction if not explicitly provided.
     let resolvedUnitId = input.unitId;
     const preSnap = await getDoc(doc(db, 'borrowings', input.borrowingId));
@@ -403,7 +423,8 @@ export async function autoReturnBorrowing(input: {
         return;
       }
 
-      if (itemRef && itemSnap?.exists() && primaryLine) {
+      // Only restore availableQuantity if returned in normal working condition.
+      if (!isDamaged && itemRef && itemSnap?.exists() && primaryLine) {
         const itemData = itemSnap.data() as Item;
         const available = Number(itemData.availableQuantity || 0);
         const total = Number(itemData.totalQuantity || available);
@@ -419,23 +440,34 @@ export async function autoReturnBorrowing(input: {
       if (unitRef && unitSnap?.exists()) {
         const unitData = unitSnap.data() as Unit;
         if (unitData.status === 'borrowed') {
-          tx.update(unitRef, { status: 'available', updatedAt: now });
+          tx.update(unitRef, {
+            status: isDamaged ? 'maintenance' : 'available',
+            updatedAt: now,
+          });
         }
       }
+
+      const trimmedNote = input.returnNote?.trim();
+      const finalNotes = isDamaged
+        ? `แจ้งชำรุดตอนคืน${trimmedNote ? `: ${trimmedNote}` : ''}`
+        : trimmedNote
+          ? `คืนปกติ: ${trimmedNote}`
+          : borrowing.notes || '';
 
       tx.update(borrowRef, {
         status: 'returned',
         actualReturnDate: now,
+        notes: finalNotes,
         updatedAt: now,
       });
     });
 
     if (errorMessage) throw new AppError(errorMessage);
-    await writeLog(
-      'AUTO_RETURN',
-      `คืนอุปกรณ์อัตโนมัติ: ${primaryLine?.itemName ?? input.borrowingId}${
+    writeLog(
+      isDamaged ? 'RETURN_DAMAGED' : 'AUTO_RETURN',
+      `${isDamaged ? 'แจ้งชำรุดตอนคืน (ส่งซ่อมบำรุง)' : 'คืนอุปกรณ์อัตโนมัติ'}: ${primaryLine?.itemName ?? input.borrowingId}${
         primaryLine?.serialNumber ? ` [${primaryLine.serialNumber}]` : ''
-      }`,
+      }${input.returnNote?.trim() ? ` | ${input.returnNote.trim()}` : ''}`,
       input.user.email,
     );
   } catch (error) {

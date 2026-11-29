@@ -14,7 +14,7 @@ export default defineConfig([
     '**/.vite/**',
   ]),
   {
-    files: ['backend/**/*.js'],
+    files: ['backend/**/*.js', 'functions/**/*.js'],
     extends: [js.configs.recommended],
     languageOptions: {
       ecmaVersion: 'latest',

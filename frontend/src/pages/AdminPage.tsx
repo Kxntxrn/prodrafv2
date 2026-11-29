@@ -48,7 +48,9 @@ export function AdminPage({
   onRefresh,
   onToast,
 }: AdminPageProps) {
-  const [adminTab, setAdminTab] = useState<'requests' | 'inventory' | 'logs'>('requests');
+  const [adminTab, setAdminTab] = useState<'overview' | 'requests' | 'inventory' | 'logs'>(
+    'overview',
+  );
   const [borrowFilter, setBorrowFilter] = useState<'all' | 'borrowed' | 'overdue' | 'returned'>(
     'all',
   );
@@ -141,10 +143,24 @@ export function AdminPage({
     lost: '🔴 สูญหาย',
   };
 
-  const overdueCount = allBorrowings.filter((b) => getOverdueDays(b) > 0).length;
+  const overdueBorrowings = allBorrowings.filter((b) => getOverdueDays(b) > 0);
+  const overdueCount = overdueBorrowings.length;
   const activeBorrowCount = allBorrowings.filter(
     (b) => b.status === 'borrowed' || b.status === 'overdue',
   ).length;
+  const returnedCount = allBorrowings.filter((b) => b.status === 'returned').length;
+
+  const topBorrowedItems = (() => {
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const b of allBorrowings) {
+      for (const line of b.items) {
+        const entry = counts.get(line.itemId) ?? { name: line.itemName, count: 0 };
+        entry.count += Number(line.quantity || 1);
+        counts.set(line.itemId, entry);
+      }
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+  })();
 
   const filteredBorrowings = allBorrowings.filter((b) => {
     const eff = getEffectiveBorrowStatus(b);
@@ -200,6 +216,12 @@ export function AdminPage({
 
       <div className="tab-nav">
         <button
+          className={`tab-btn ${adminTab === 'overview' ? 'active' : ''}`}
+          onClick={() => setAdminTab('overview')}
+        >
+          📊 ภาพรวม
+        </button>
+        <button
           className={`tab-btn ${adminTab === 'requests' ? 'active' : ''}`}
           onClick={() => setAdminTab('requests')}
         >
@@ -219,6 +241,142 @@ export function AdminPage({
           🪵 บันทึกประวัติ (Audit logs)
         </button>
       </div>
+
+      {/* ───────── TAB: OVERVIEW ───────── */}
+      {adminTab === 'overview' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="overview-kpi-grid">
+            <div className="overview-kpi mint">
+              <div className="overview-kpi-value">{items.length}</div>
+              <div className="overview-kpi-label">รายการอุปกรณ์ทั้งหมด</div>
+            </div>
+            <div className="overview-kpi amber">
+              <div className="overview-kpi-value">{activeBorrowCount}</div>
+              <div className="overview-kpi-label">กำลังถูกยืมอยู่</div>
+            </div>
+            <div className="overview-kpi rose">
+              <div className="overview-kpi-value">{overdueCount}</div>
+              <div className="overview-kpi-label">เกินกำหนดคืน</div>
+            </div>
+            <div className="overview-kpi sky">
+              <div className="overview-kpi-value">{returnedCount}</div>
+              <div className="overview-kpi-label">คืนเรียบร้อยแล้ว</div>
+            </div>
+          </div>
+
+          <div className="overview-grid">
+            <div className="overview-card">
+              <div className="overview-card-header">
+                <h3>รายการที่ต้องติดตาม (เกินกำหนด / กำลังยืม)</h3>
+                <button
+                  type="button"
+                  className="btn-sm btn-edit"
+                  onClick={() => setAdminTab('requests')}
+                >
+                  ดูทั้งหมด
+                </button>
+              </div>
+              {overdueBorrowings.length === 0 && activeBorrowCount === 0 ? (
+                <p className="overview-empty">ไม่มีรายการค้างยืมในขณะนี้</p>
+              ) : (
+                <div className="overview-list">
+                  {(overdueBorrowings.length > 0
+                    ? overdueBorrowings
+                    : allBorrowings.filter((b) => b.status === 'borrowed')
+                  )
+                    .slice(0, 6)
+                    .map((borrow) => {
+                      const days = getOverdueDays(borrow);
+                      const eff = getEffectiveBorrowStatus(borrow);
+                      const borrower = typeof borrow.userId === 'object' ? borrow.userId : null;
+                      return (
+                        <div key={borrow._id} className="overview-row">
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '14px' }}>
+                              {borrow.items
+                                .map(
+                                  (i) =>
+                                    `${i.itemName}${i.serialNumber ? ` [${i.serialNumber}]` : ''}`,
+                                )
+                                .join(', ')}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+                              {borrower?.displayName ?? borrow.firebaseUid}
+                              {borrower?.phone ? ` · ${borrower.phone}` : ''}
+                              {borrower?.department ? ` · ${borrower.department}` : ''}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span className={getStatusClass(eff)}>{getStatusText(eff, days)}</span>
+                            <button
+                              type="button"
+                              className="btn-sm btn-approve"
+                              onClick={() => onUpdateBorrowStatus(borrow._id, 'returned')}
+                            >
+                              รับคืน
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div className="overview-card">
+                <div className="overview-card-header">
+                  <h3>อุปกรณ์ที่ถูกยืมบ่อยสุด</h3>
+                </div>
+                {topBorrowedItems.length === 0 ? (
+                  <p className="overview-empty">ยังไม่มีสถิติการยืม</p>
+                ) : (
+                  <div className="overview-list">
+                    {topBorrowedItems.map((entry) => (
+                      <div key={entry.name} className="overview-row">
+                        <span style={{ fontWeight: 500, fontSize: '14px' }}>{entry.name}</span>
+                        <span className="status-badge available">{entry.count} ครั้ง</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="overview-card">
+                <div className="overview-card-header">
+                  <h3>กิจกรรมล่าสุด</h3>
+                  <button
+                    type="button"
+                    className="btn-sm btn-edit"
+                    onClick={() => setAdminTab('logs')}
+                  >
+                    ดูทั้งหมด
+                  </button>
+                </div>
+                {auditLogs.length === 0 ? (
+                  <p className="overview-empty">ยังไม่มีบันทึกกิจกรรม</p>
+                ) : (
+                  <div className="overview-list">
+                    {auditLogs.slice(0, 5).map((log) => (
+                      <div key={log._id} className="overview-row">
+                        <div style={{ fontSize: '13px' }}>
+                          <span
+                            className={`action-badge ${log.action.toLowerCase().split('_')[0]}`}
+                            style={{ marginRight: '6px' }}
+                          >
+                            {log.action}
+                          </span>
+                          <span>{log.details}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ───────── TAB: REQUESTS ───────── */}
       {adminTab === 'requests' && (
@@ -295,6 +453,14 @@ export function AdminPage({
                               ? borrow.userId.email
                               : borrow.firebaseUid}
                           </div>
+                          {typeof borrow.userId === 'object' &&
+                            (borrow.userId.phone || borrow.userId.department) && (
+                              <div style={{ fontSize: '11px', color: 'var(--color-primary-dark)' }}>
+                                {[borrow.userId.phone, borrow.userId.department]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            )}
                         </td>
                         <td>
                           {borrow.items.map((item) => (

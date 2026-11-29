@@ -1,0 +1,17 @@
+{
+  "name": "QRdiwa — ระบบยืม-คืนพัสดุอุปกรณ์",
+  "short_name": "QRdiwa",
+  "description": "ระบบยืม-คืนพัสดุอุปกรณ์รายชิ้นด้วย QR Code",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6faf7",
+  "theme_color": "#2d7a56",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

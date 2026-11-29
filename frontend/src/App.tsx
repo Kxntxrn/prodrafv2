@@ -14,18 +14,22 @@ import {
   saveItem,
   syncUser,
   updateBorrowStatus,
+  updateUserProfile,
   type AppUser as User,
   type AuditLog,
   type Borrowing,
   type Item,
 } from './lib/db';
 import { ItemModal } from './components/ItemModal';
-import { Navbar, SidebarNav } from './components/Navbar';
+import { Navbar, SidebarNav, type AppNotification } from './components/Navbar';
+import { ProfileModal } from './components/ProfileModal';
+import { QRScanner } from './components/QRScanner';
 import { AdminPage } from './pages/AdminPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { ItemDetailPage } from './pages/ItemDetailPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBorrowingsPage } from './pages/MyBorrowingsPage';
+import { getOverdueDays } from './utils/format';
 import { navigateTo, parseHashRoute, type AppRoute } from './utils/router';
 
 function App() {
@@ -57,6 +61,8 @@ function App() {
 
   const [showItemModal, setShowItemModal] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showGlobalScanner, setShowGlobalScanner] = useState(false);
 
   const showToast = useCallback(
     (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
@@ -205,6 +211,7 @@ function App() {
 
     if (route.page === 'inventory') {
       fetchItems();
+      fetchMyBorrowings(user.firebaseUid);
     } else if (route.page === 'item-detail') {
       fetchItemDetail(route.itemId);
       fetchMyBorrowings(user.firebaseUid);
@@ -279,13 +286,18 @@ function App() {
     if (ok) goTo({ page: 'my-borrowings' });
   };
 
-  const handleSelfReturn = async (borrowingId: string, unitId?: string) => {
+  const handleSelfReturn = async (
+    borrowingId: string,
+    unitId?: string,
+    condition: 'normal' | 'damaged' = 'normal',
+    returnNote?: string,
+  ) => {
     if (!user) return;
     const ok = await runWithPopup(
       'กำลังบันทึกการคืน...',
-      'คืนอุปกรณ์เรียบร้อยแล้ว',
+      condition === 'damaged' ? 'บันทึกการคืนและแจ้งส่งซ่อมบำรุงแล้ว' : 'คืนอุปกรณ์เรียบร้อยแล้ว',
       async () => {
-        await autoReturnBorrowing({ borrowingId, user, unitId });
+        await autoReturnBorrowing({ borrowingId, user, unitId, condition, returnNote });
       },
       'ไม่สามารถคืนอุปกรณ์ได้',
     );
@@ -297,6 +309,55 @@ function App() {
       ]);
     }
   };
+
+  const handleSaveProfile = async (fields: {
+    displayName: string;
+    phone: string;
+    department: string;
+  }) => {
+    if (!user) return;
+    const ok = await runWithPopup(
+      'กำลังบันทึกโปรไฟล์...',
+      'บันทึกข้อมูลโปรไฟล์แล้ว',
+      () => updateUserProfile(user.firebaseUid, fields),
+      'ไม่สามารถอัปเดตโปรไฟล์ได้',
+    );
+    if (ok) {
+      setUser((prev) => (prev ? { ...prev, ...fields } : prev));
+      setShowProfileModal(false);
+    }
+  };
+
+  const notifications: AppNotification[] = (() => {
+    const list: AppNotification[] = [];
+    const now = Date.now();
+    for (const b of myBorrowings) {
+      if (b.status !== 'borrowed' && b.status !== 'overdue') continue;
+      const overdueDays = getOverdueDays(b);
+      const label = b.items.map((i) => i.itemName).join(', ');
+      if (overdueDays > 0) {
+        list.push({
+          id: `overdue-${b._id}`,
+          title: `เกินกำหนดคืน ${overdueDays} วัน`,
+          subtitle: label,
+          severity: 'danger',
+          route: { page: 'my-borrowings' },
+        });
+      } else {
+        const hoursLeft = (new Date(b.expectedReturnDate).getTime() - now) / 3_600_000;
+        if (hoursLeft <= 24) {
+          list.push({
+            id: `soon-${b._id}`,
+            title: 'ใกล้ครบกำหนดคืน',
+            subtitle: label,
+            severity: 'warning',
+            route: { page: 'my-borrowings' },
+          });
+        }
+      }
+    }
+    return list;
+  })();
 
   const handleUpdateBorrowStatus = async (
     id: string,
@@ -384,13 +445,22 @@ function App() {
         <Navbar
           user={user}
           photoURL={auth.currentUser?.photoURL ?? undefined}
+          notifications={notifications}
           onNavigate={goTo}
+          onOpenProfile={() => setShowProfileModal(true)}
           onLogout={handleLogout}
         />
       )}
 
       <div className="app-body">
-        {user && <SidebarNav user={user} currentPage={route.page} onNavigate={goTo} />}
+        {user && (
+          <SidebarNav
+            user={user}
+            currentPage={route.page}
+            onNavigate={goTo}
+            onOpenScanner={() => setShowGlobalScanner(true)}
+          />
+        )}
 
         <main className="main-content">
           {route.page === 'login' && (
@@ -458,6 +528,25 @@ function App() {
           onClose={() => setShowItemModal(false)}
           onSave={handleSaveItem}
           onWarning={(msg) => showToast(msg, 'warning')}
+        />
+      )}
+
+      {showProfileModal && user && (
+        <ProfileModal
+          user={user}
+          loading={loading}
+          onClose={() => setShowProfileModal(false)}
+          onSave={handleSaveProfile}
+        />
+      )}
+
+      {showGlobalScanner && (
+        <QRScanner
+          onClose={() => setShowGlobalScanner(false)}
+          onResult={(res) => {
+            setShowGlobalScanner(false);
+            goTo({ page: 'item-detail', itemId: res.itemId, unitId: res.unitId });
+          }}
         />
       )}
     </div>

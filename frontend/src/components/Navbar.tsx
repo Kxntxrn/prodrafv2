@@ -1,10 +1,21 @@
+import { useState, type ReactNode } from 'react';
 import type { AppUser } from '../lib/db';
 import type { AppRoute } from '../utils/router';
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  subtitle: string;
+  severity: 'danger' | 'warning';
+  route: AppRoute;
+}
 
 interface NavbarProps {
   user: AppUser;
   photoURL?: string;
+  notifications: AppNotification[];
   onNavigate: (route: AppRoute) => void;
+  onOpenProfile: () => void;
   onLogout: () => void;
 }
 
@@ -12,9 +23,19 @@ interface SidebarNavProps {
   user: AppUser;
   currentPage: AppRoute['page'];
   onNavigate: (route: AppRoute) => void;
+  onOpenScanner: () => void;
 }
 
-export function Navbar({ user, photoURL, onNavigate, onLogout }: NavbarProps) {
+export function Navbar({
+  user,
+  photoURL,
+  notifications,
+  onNavigate,
+  onOpenProfile,
+  onLogout,
+}: NavbarProps) {
+  const [showNotif, setShowNotif] = useState(false);
+
   return (
     <header className="navbar">
       <div className="navbar-container">
@@ -40,9 +61,72 @@ export function Navbar({ user, photoURL, onNavigate, onLogout }: NavbarProps) {
         </div>
 
         <div className="nav-user-actions">
-          <div
+          <div style={{ position: 'relative' }}>
+            <button
+              type="button"
+              className="notif-btn"
+              aria-label="การแจ้งเตือน"
+              onClick={() => setShowNotif((v) => !v)}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {notifications.length > 0 && (
+                <span className="notif-badge">{notifications.length}</span>
+              )}
+            </button>
+
+            {showNotif && (
+              <div className="notif-popover">
+                <div className="notif-popover-header">
+                  <strong>การแจ้งเตือน ({notifications.length})</strong>
+                  <button
+                    type="button"
+                    className="close-btn"
+                    style={{ width: '24px', height: '24px', fontSize: '16px' }}
+                    onClick={() => setShowNotif(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+                {notifications.length === 0 ? (
+                  <div className="notif-empty">ไม่มีรายการใกล้ครบกำหนดหรือเกินกำหนดคืน</div>
+                ) : (
+                  <div className="notif-list">
+                    {notifications.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        className={`notif-item ${n.severity}`}
+                        onClick={() => {
+                          setShowNotif(false);
+                          onNavigate(n.route);
+                        }}
+                      >
+                        <div className="notif-item-title">{n.title}</div>
+                        <div className="notif-item-sub">{n.subtitle}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
             className="user-avatar-wrap"
-            title={`${user.displayName} (${user.email}) · ${user.role}`}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+            title={`${user.displayName} (${user.email}) — คลิกเพื่อแก้ไขโปรไฟล์`}
+            onClick={onOpenProfile}
           >
             {photoURL ? (
               <img
@@ -55,7 +139,8 @@ export function Navbar({ user, photoURL, onNavigate, onLogout }: NavbarProps) {
               <div className="user-avatar">{user.displayName.charAt(0).toUpperCase()}</div>
             )}
             {user.role === 'admin' && <span className="user-role-dot" title="Admin" />}
-          </div>
+          </button>
+
           <button className="logout-btn" onClick={onLogout}>
             ออกจากระบบ
           </button>
@@ -65,7 +150,7 @@ export function Navbar({ user, photoURL, onNavigate, onLogout }: NavbarProps) {
   );
 }
 
-export function SidebarNav({ user, currentPage, onNavigate }: SidebarNavProps) {
+export function SidebarNav({ user, currentPage, onNavigate, onOpenScanner }: SidebarNavProps) {
   const isInventory = currentPage === 'inventory' || currentPage === 'item-detail';
 
   const navItems: Array<{
@@ -74,7 +159,7 @@ export function SidebarNav({ user, currentPage, onNavigate }: SidebarNavProps) {
     shortLabel: string;
     active: boolean;
     route: AppRoute;
-    icon: React.ReactNode;
+    icon: ReactNode;
   }> = [
     {
       key: 'inventory',
@@ -142,6 +227,20 @@ export function SidebarNav({ user, currentPage, onNavigate }: SidebarNavProps) {
     });
   }
 
+  const scanIcon = (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" />
+      <path d="M7 12h10" />
+    </svg>
+  );
+
   return (
     <>
       <aside className="sidebar" aria-label="เมนูหลัก">
@@ -155,10 +254,39 @@ export function SidebarNav({ user, currentPage, onNavigate }: SidebarNavProps) {
             <span>{item.label}</span>
           </button>
         ))}
+
+        <div
+          style={{
+            marginTop: '8px',
+            paddingTop: '12px',
+            borderTop: '1px solid var(--border-color)',
+          }}
+        >
+          <button type="button" className="sidebar-btn scan-btn" onClick={onOpenScanner}>
+            {scanIcon}
+            <span>สแกน QR ยืม-คืน</span>
+          </button>
+        </div>
       </aside>
 
       <nav className="mobile-bottom-nav" aria-label="เมนูหลักบนมือถือ">
-        {navItems.map((item) => (
+        {navItems.slice(0, 1).map((item) => (
+          <button
+            key={item.key}
+            className={`mobile-tab-btn ${item.active ? 'active' : ''}`}
+            onClick={() => onNavigate(item.route)}
+          >
+            {item.icon}
+            <span>{item.shortLabel}</span>
+          </button>
+        ))}
+
+        <button type="button" className="mobile-tab-btn scan-cta" onClick={onOpenScanner}>
+          {scanIcon}
+          <span>สแกน QR</span>
+        </button>
+
+        {navItems.slice(1).map((item) => (
           <button
             key={item.key}
             className={`mobile-tab-btn ${item.active ? 'active' : ''}`}
