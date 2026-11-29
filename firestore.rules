@@ -42,7 +42,7 @@ service cloud.firestore {
     //   - expectedReturnDate: string (required, 1..64 chars)
     //   - actualReturnDate: string (optional, <= 64 chars)
     //   - reason: string (required, 1..1000 chars)
-    //   - status: string (required, 'pending' on create; 'pending' | 'approved' | 'rejected' | 'borrowed' | 'returned' | 'overdue')
+    //   - status: string (required, 'pending' | 'borrowed' on create; 'pending' | 'approved' | 'rejected' | 'borrowed' | 'returned' | 'overdue')
     //   - approvedBy: map (optional, allowed keys: _id, displayName, email)
     //   - approvedAt: string (optional, <= 64 chars)
     //   - notes: string (optional, <= 1000 chars)
@@ -272,7 +272,13 @@ service cloud.firestore {
     match /items/{id} {
       allow read: if signedIn();
       allow create: if isAdmin() && isValidItem(request.resource.data);
-      allow update: if isAdmin() && isValidItem(request.resource.data);
+      allow update: if isValidItem(request.resource.data)
+        && (isAdmin()
+          || (signedIn()
+            && resource.data.status == 'active'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableQuantity', 'updatedAt'])
+            && request.resource.data.availableQuantity >= 0
+            && request.resource.data.availableQuantity <= resource.data.totalQuantity));
       allow delete: if isAdmin();
     }
 
@@ -280,8 +286,13 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isAdmin()
         && isValidUnit(request.resource.data, itemId);
-      allow update: if isAdmin()
-        && isValidUnit(request.resource.data, itemId);
+      allow update: if isValidUnit(request.resource.data, itemId)
+        && (isAdmin()
+          || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && resource.data.status in ['available', 'borrowed']
+            && request.resource.data.status in ['available', 'borrowed']
+            && request.resource.data.status != resource.data.status));
       allow delete: if isAdmin();
     }
 
@@ -289,13 +300,19 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.firebaseUid == request.auth.uid || isAdmin());
       allow create: if signedIn()
         && request.resource.data.firebaseUid == request.auth.uid
-        && request.resource.data.status == 'pending'
+        && request.resource.data.status in ['pending', 'borrowed']
         && request.resource.data.userId is map
         && request.resource.data.userId.email == request.auth.token.email
         && request.resource.data.items is list
         && request.resource.data.items.size() > 0
         && isValidBorrowing(request.resource.data);
-      allow update: if isAdmin() && isValidBorrowing(request.resource.data);
+      allow update: if isValidBorrowing(request.resource.data)
+        && (isAdmin()
+          || (signedIn()
+            && resource.data.firebaseUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'actualReturnDate', 'updatedAt'])
+            && resource.data.status in ['borrowed', 'overdue']
+            && request.resource.data.status == 'returned'));
       allow delete: if false;
     }
 

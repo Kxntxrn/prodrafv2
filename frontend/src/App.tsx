@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, googleProvider, signInWithPopup, signOut } from './config/firebase';
 import {
-  createBorrowRequest,
+  autoBorrowItem,
+  autoReturnBorrowing,
   getItem,
   listAllBorrowings,
   listItems,
@@ -30,6 +31,12 @@ import { navigateTo, parseHashRoute, type AppRoute } from './utils/router';
 
 function App() {
   const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
+  const pendingRouteRef = useRef<AppRoute | null>(
+    (() => {
+      const initial = parseHashRoute();
+      return initial.page === 'item-detail' ? initial : null;
+    })(),
+  );
   const [user, setUser] = useState<User | null>(null);
 
   const [items, setItems] = useState<Item[]>([]);
@@ -81,6 +88,12 @@ function App() {
         }
         setUser(profile);
         setRoute((current) => {
+          if (pendingRouteRef.current) {
+            const target = pendingRouteRef.current;
+            pendingRouteRef.current = null;
+            navigateTo(target);
+            return target;
+          }
           if (current.page === 'login') {
             navigateTo({ page: 'inventory' });
             return { page: 'inventory' };
@@ -174,6 +187,7 @@ function App() {
       fetchItems();
     } else if (route.page === 'item-detail') {
       fetchItemDetail(route.itemId);
+      fetchMyBorrowings(user.firebaseUid);
     } else if (route.page === 'my-borrowings') {
       fetchMyBorrowings(user.firebaseUid);
     } else if (route.page === 'admin') {
@@ -195,7 +209,13 @@ function App() {
       }
       setUser(profile);
       showToast(`เข้าสู่ระบบสำเร็จในฐานะ ${profile.displayName}`, 'success');
-      goTo({ page: 'inventory' });
+      if (pendingRouteRef.current) {
+        const target = pendingRouteRef.current;
+        pendingRouteRef.current = null;
+        goTo(target);
+      } else {
+        goTo({ page: 'inventory' });
+      }
     } catch (err: unknown) {
       console.error(err);
       const message = err instanceof Error ? err.message : 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้';
@@ -220,23 +240,44 @@ function App() {
     quantity: number;
     expectedReturnDate: string;
     reason: string;
+    unitId?: string;
   }) => {
     if (!user || !currentItem) return;
     try {
       setLoading(true);
-      await createBorrowRequest({
+      await autoBorrowItem({
         user,
         item: currentItem,
         quantity: input.quantity,
         borrowDate: new Date().toISOString(),
         expectedReturnDate: input.expectedReturnDate,
         reason: input.reason,
+        unitId: input.unitId,
       });
-      showToast('ส่งคำขอยืมสำเร็จ รอผู้ดูแลอนุมัติ', 'success');
+      showToast('ยืมอุปกรณ์เรียบร้อยแล้ว (อนุมัติอัตโนมัติ)', 'success');
       goTo({ page: 'my-borrowings' });
     } catch (err) {
       console.error(err);
-      showToast(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการยื่นคำยืม', 'error');
+      showToast(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการยืมอุปกรณ์', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSelfReturn = async (borrowingId: string, unitId?: string) => {
+    if (!user) return;
+    try {
+      setLoading(true);
+      await autoReturnBorrowing({ borrowingId, user, unitId });
+      showToast('คืนอุปกรณ์เรียบร้อยแล้ว', 'success');
+      if (route.page === 'item-detail') {
+        fetchItemDetail(route.itemId);
+      }
+      fetchMyBorrowings(user.firebaseUid);
+      fetchItems();
+    } catch (err) {
+      console.error(err);
+      showToast(err instanceof Error ? err.message : 'ไม่สามารถคืนอุปกรณ์ได้', 'error');
     } finally {
       setLoading(false);
     }
@@ -349,16 +390,25 @@ function App() {
 
           {route.page === 'item-detail' && user && currentItem && (
             <ItemDetailPage
-              key={currentItem._id}
+              key={`${currentItem._id}-${route.unitId ?? ''}`}
               item={currentItem}
+              selectedUnitId={route.unitId}
+              myBorrowings={myBorrowings}
               loading={loading}
               onBack={() => goTo({ page: 'inventory' })}
               onSubmitBorrow={handleBorrowSubmit}
+              onSelfReturn={handleSelfReturn}
               onWarning={(msg) => showToast(msg, 'warning')}
             />
           )}
 
-          {route.page === 'my-borrowings' && user && <MyBorrowingsPage borrowings={myBorrowings} />}
+          {route.page === 'my-borrowings' && user && (
+            <MyBorrowingsPage
+              borrowings={myBorrowings}
+              loading={loading}
+              onReturn={handleSelfReturn}
+            />
+          )}
 
           {route.page === 'admin' && user?.role === 'admin' && (
             <AdminPage

@@ -1,22 +1,26 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { listUnits, type Item, type Unit } from '../lib/db';
+import { listUnits, type Borrowing, type Item, type Unit } from '../lib/db';
 
 const UNIT_STATUS_LABEL: Record<Unit['status'], string> = {
-  available: '🟢 ว่าง',
-  borrowed: '🟡 ถูกยืม',
-  maintenance: '🔧 ซ่อมบำรุง',
-  lost: '🔴 สูญหาย',
+  available: 'ว่าง',
+  borrowed: 'ถูกยืม',
+  maintenance: 'ซ่อมบำรุง',
+  lost: 'สูญหาย',
 };
 
 interface ItemDetailPageProps {
   item: Item;
+  selectedUnitId?: string;
+  myBorrowings: Borrowing[];
   loading: boolean;
   onBack: () => void;
   onSubmitBorrow: (input: {
     quantity: number;
     expectedReturnDate: string;
     reason: string;
+    unitId?: string;
   }) => Promise<void>;
+  onSelfReturn: (borrowingId: string, unitId?: string) => Promise<void>;
   onWarning: (message: string) => void;
 }
 
@@ -28,21 +32,30 @@ function defaultReturnDateString(): string {
 
 export function ItemDetailPage({
   item,
+  selectedUnitId,
+  myBorrowings,
   loading,
   onBack,
   onSubmitBorrow,
+  onSelfReturn,
   onWarning,
 }: ItemDetailPageProps) {
   const [borrowQty, setBorrowQty] = useState(1);
   const [expectedReturnDate, setExpectedReturnDate] = useState(defaultReturnDateString);
   const [borrowReason, setBorrowReason] = useState('');
   const [units, setUnits] = useState<Unit[]>([]);
+  const [chosenUnitId, setChosenUnitId] = useState<string>(selectedUnitId ?? '');
 
   useEffect(() => {
     let active = true;
     listUnits(item._id)
       .then((rows) => {
-        if (active) setUnits(rows);
+        if (!active) return;
+        setUnits(rows);
+        if (!selectedUnitId) {
+          const firstAvailable = rows.find((u) => u.status === 'available');
+          setChosenUnitId(firstAvailable?._id ?? '');
+        }
       })
       .catch(() => {
         if (active) setUnits([]);
@@ -50,15 +63,34 @@ export function ItemDetailPage({
     return () => {
       active = false;
     };
-  }, [item._id]);
+  }, [item._id, selectedUnitId]);
+
+  const scannedUnit = selectedUnitId ? units.find((u) => u._id === selectedUnitId) : undefined;
+  const availableUnits = units.filter((u) => u.status === 'available');
+  const activeBorrowingForUnit = scannedUnit
+    ? myBorrowings.find(
+        (b) =>
+          (b.status === 'borrowed' || b.status === 'overdue') &&
+          b.items.some(
+            (line) =>
+              line.itemId === item._id &&
+              (!line.serialNumber || line.serialNumber === scannedUnit.serial),
+          ),
+      )
+    : undefined;
+
+  const isLockedToSingleUnit = Boolean(scannedUnit);
+  const cannotBorrow =
+    item.availableQuantity === 0 || (scannedUnit ? scannedUnit.status !== 'available' : false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (borrowQty <= 0) {
+    const qty = isLockedToSingleUnit ? 1 : borrowQty;
+    if (qty <= 0) {
       onWarning('กรุณาระบุจำนวนสินค้าที่ต้องการยืมมากกว่า 0');
       return;
     }
-    if (borrowQty > item.availableQuantity) {
+    if (qty > item.availableQuantity) {
       onWarning('จำนวนสินค้าคงเหลือไม่พอสำหรับทำรายการ');
       return;
     }
@@ -72,9 +104,10 @@ export function ItemDetailPage({
     }
 
     await onSubmitBorrow({
-      quantity: borrowQty,
+      quantity: qty,
       expectedReturnDate,
       reason: borrowReason,
+      unitId: qty === 1 ? chosenUnitId || undefined : undefined,
     });
   };
 
@@ -83,6 +116,55 @@ export function ItemDetailPage({
       <div className="back-link" onClick={onBack}>
         ← กลับไปหน้ารายการสินค้า
       </div>
+
+      {scannedUnit && (
+        <div
+          style={{
+            marginBottom: '20px',
+            padding: '16px 20px',
+            background: 'var(--color-primary-soft)',
+            border: '1px solid var(--border-strong)',
+            borderRadius: 'var(--radius-md)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+              เปิดจาก QR Code ประจำชิ้น
+            </div>
+            <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+              {scannedUnit.serial}
+              {scannedUnit.location ? ` · ${scannedUnit.location}` : ''}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span
+              className={
+                scannedUnit.status === 'available'
+                  ? 'status-badge available'
+                  : scannedUnit.status === 'lost'
+                    ? 'status-badge unavailable'
+                    : 'status-badge maintenance'
+              }
+            >
+              {UNIT_STATUS_LABEL[scannedUnit.status]}
+            </span>
+            {activeBorrowingForUnit && (
+              <button
+                className="btn-sm btn-approve"
+                disabled={loading}
+                onClick={() => onSelfReturn(activeBorrowingForUnit._id, scannedUnit._id)}
+              >
+                คืนอุปกรณ์ชิ้นนี้ทันที
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="item-detail-container">
         <div className="item-info-panel">
@@ -94,9 +176,9 @@ export function ItemDetailPage({
               className={
                 item.availableQuantity > 0 ? 'status-badge available' : 'status-badge unavailable'
               }
-              style={{ fontSize: '14px', padding: '4px 12px' }}
+              style={{ fontSize: '13px', padding: '4px 12px' }}
             >
-              {item.availableQuantity > 0 ? '🟢 พร้อมให้ยืม' : '🔴 หมดชั่วคราว'}
+              {item.availableQuantity > 0 ? 'พร้อมให้ยืม' : 'หมดชั่วคราว'}
             </span>
           </div>
 
@@ -135,7 +217,7 @@ export function ItemDetailPage({
                 style={{
                   fontSize: '12px',
                   wordBreak: 'break-all',
-                  color: 'var(--color-primary-light)',
+                  color: 'var(--color-primary)',
                 }}
               >
                 {item._id}
@@ -158,8 +240,12 @@ export function ItemDetailPage({
                       alignItems: 'center',
                       padding: '8px 12px',
                       borderRadius: '8px',
-                      background: 'var(--bg-subtle)',
-                      border: '1px solid var(--border-color)',
+                      background:
+                        u._id === selectedUnitId ? 'var(--color-primary-soft)' : 'var(--bg-subtle)',
+                      border:
+                        u._id === selectedUnitId
+                          ? '1px solid var(--color-primary)'
+                          : '1px solid var(--border-color)',
                       fontSize: '13px',
                     }}
                   >
@@ -186,21 +272,41 @@ export function ItemDetailPage({
         </div>
 
         <div className="borrow-form-panel">
-          <h3 className="borrow-form-title">📝 ส่งคำขอใช้บริการ/ยืมสินค้า</h3>
+          <h3 className="borrow-form-title">ยืมอุปกรณ์ (อนุมัติอัตโนมัติ)</h3>
 
           <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label className="form-label">จำนวนสินค้าที่ต้องการยืม ({item.unit})</label>
-              <input
-                type="number"
-                className="form-input"
-                min={1}
-                max={item.availableQuantity}
-                value={borrowQty}
-                onChange={(e) => setBorrowQty(Number(e.target.value))}
-                disabled={item.availableQuantity === 0}
-              />
-            </div>
+            {!isLockedToSingleUnit && (
+              <div className="form-group">
+                <label className="form-label">จำนวนที่ต้องการยืม ({item.unit})</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  min={1}
+                  max={item.availableQuantity}
+                  value={borrowQty}
+                  onChange={(e) => setBorrowQty(Number(e.target.value))}
+                  disabled={cannotBorrow}
+                />
+              </div>
+            )}
+
+            {!isLockedToSingleUnit && borrowQty === 1 && availableUnits.length > 0 && (
+              <div className="form-group">
+                <label className="form-label">เลือกชิ้นอุปกรณ์ (Serial)</label>
+                <select
+                  className="form-input"
+                  value={chosenUnitId}
+                  onChange={(e) => setChosenUnitId(e.target.value)}
+                >
+                  {availableUnits.map((u) => (
+                    <option key={u._id} value={u._id}>
+                      {u.serial}
+                      {u.location ? ` (${u.location})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="form-group">
               <label className="form-label">วันที่คาดว่าจะส่งคืน</label>
@@ -209,7 +315,7 @@ export function ItemDetailPage({
                 className="form-input"
                 value={expectedReturnDate}
                 onChange={(e) => setExpectedReturnDate(e.target.value)}
-                disabled={item.availableQuantity === 0}
+                disabled={cannotBorrow}
               />
             </div>
 
@@ -218,21 +324,19 @@ export function ItemDetailPage({
               <textarea
                 className="form-input"
                 rows={3}
-                placeholder="ระบุวัตถุประสงค์ในการยืม เช่น ใช้สำหรับจัดเลี้ยงประชุมแผนก..."
+                placeholder="ระบุวัตถุประสงค์ในการยืม..."
                 value={borrowReason}
                 onChange={(e) => setBorrowReason(e.target.value)}
-                disabled={item.availableQuantity === 0}
+                disabled={cannotBorrow}
               />
             </div>
 
-            <button
-              type="submit"
-              className="form-submit-btn"
-              disabled={item.availableQuantity === 0 || loading}
-            >
-              {item.availableQuantity === 0
-                ? '🚫 สินค้าหมด ไม่สามารถยืมได้'
-                : '🚀 ยืนยันการส่งคำขอยืมพัสดุ'}
+            <button type="submit" className="form-submit-btn" disabled={cannotBorrow || loading}>
+              {scannedUnit && scannedUnit.status !== 'available'
+                ? 'ชิ้นนี้กำลังถูกยืมหรือไม่พร้อมใช้งาน'
+                : item.availableQuantity === 0
+                  ? 'สินค้าหมด ไม่สามารถยืมได้'
+                  : 'ยืนยันการยืมทันที'}
             </button>
           </form>
         </div>

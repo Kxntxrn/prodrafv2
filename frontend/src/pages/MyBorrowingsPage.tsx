@@ -3,23 +3,25 @@ import { formatDate, getStatusClass, getStatusText } from '../utils/format';
 
 interface MyBorrowingsPageProps {
   borrowings: Borrowing[];
+  loading: boolean;
+  onReturn: (borrowingId: string) => Promise<void>;
 }
 
-export function MyBorrowingsPage({ borrowings }: MyBorrowingsPageProps) {
+export function MyBorrowingsPage({ borrowings, loading, onReturn }: MyBorrowingsPageProps) {
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">ประวัติการยืมสินค้าของฉัน</h1>
-          <p className="page-subtitle">แสดงคำขอและสถานะการยืมพัสดุอุปกรณ์ทั้งหมดของคุณ</p>
+          <p className="page-subtitle">แสดงรายการยืมและกดคืนอุปกรณ์ได้ด้วยตัวเองทันที</p>
         </div>
       </div>
 
       {borrowings.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">📜</div>
-          <h3>ยังไม่มีประวัติการส่งคำขอ</h3>
-          <p>คำขอที่คุณส่งทั้งหมดจะบันทึกและแสดงสถานะที่นี่</p>
+          <h3>ยังไม่มีประวัติการยืม</h3>
+          <p>รายการที่คุณยืมทั้งหมดจะบันทึกและแสดงสถานะที่นี่</p>
         </div>
       ) : (
         <div className="borrowings-list">
@@ -28,15 +30,18 @@ export function MyBorrowingsPage({ borrowings }: MyBorrowingsPageProps) {
               <div className="borrowing-info">
                 <div className="borrowing-items-title">
                   {borrow.items
-                    .map((item) => `${item.itemName} (จำนวน ${item.quantity} ชิ้น)`)
+                    .map(
+                      (item) =>
+                        `${item.itemName}${item.serialNumber ? ` [${item.serialNumber}]` : ''} (จำนวน ${item.quantity} ชิ้น)`,
+                    )
                     .join(', ')}
                 </div>
                 <div className="borrowing-meta">
-                  <span>📅 ยื่นคำขอเมื่อ: {formatDate(borrow.createdAt)}</span>
-                  <span>🗓️ กำหนดคืน: {formatDate(borrow.expectedReturnDate)}</span>
+                  <span>ยืมเมื่อ: {formatDate(borrow.createdAt)}</span>
+                  <span>กำหนดคืน: {formatDate(borrow.expectedReturnDate)}</span>
                   {borrow.actualReturnDate && (
                     <span style={{ color: 'var(--color-success)' }}>
-                      🟢 คืนจริงเมื่อ: {formatDate(borrow.actualReturnDate)}
+                      คืนจริงเมื่อ: {formatDate(borrow.actualReturnDate)}
                     </span>
                   )}
                   <span>เหตุผล: {borrow.reason}</span>
@@ -52,17 +57,26 @@ export function MyBorrowingsPage({ borrowings }: MyBorrowingsPageProps) {
                       borderLeft: '2px solid var(--color-primary)',
                     }}
                   >
-                    💬 หมายเหตุแอดมิน:{' '}
+                    หมายเหตุ:{' '}
                     <span style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
                       {borrow.notes}
                     </span>
                   </div>
                 )}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <span className={getStatusClass(borrow.status)}>
                   {getStatusText(borrow.status)}
                 </span>
+                {(borrow.status === 'borrowed' || borrow.status === 'overdue') && (
+                  <button
+                    className="btn-sm btn-approve"
+                    disabled={loading}
+                    onClick={() => onReturn(borrow._id)}
+                  >
+                    คืนอุปกรณ์
+                  </button>
+                )}
               </div>
             </div>
           ))}

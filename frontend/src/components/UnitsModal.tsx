@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { listUnits, addUnit, updateUnit, deleteUnit, type Item, type Unit } from '../lib/db';
+import {
+  listUnits,
+  addUnit,
+  updateUnit,
+  deleteUnit,
+  generateUnitsForItem,
+  type Item,
+  type Unit,
+} from '../lib/db';
 import { QRCodeCard } from './QRCodeCard';
 
 interface UnitsModalProps {
@@ -110,6 +118,23 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
   };
 
   const availableCount = units.filter((u) => u.status === 'available').length;
+
+  const handleAutoGenerate = async () => {
+    setLoading(true);
+    try {
+      const created = await generateUnitsForItem(
+        item._id,
+        item.name,
+        item.totalQuantity,
+        item.location ?? '',
+      );
+      onToast(`สร้าง QR Code อัตโนมัติ ${created} ชิ้นเรียบร้อย`, 'success');
+      fetchUnits();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'สร้าง Units อัตโนมัติไม่สำเร็จ', 'error');
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="modal-overlay">
@@ -233,7 +258,18 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
           <div className="empty-state">
             <div className="empty-state-icon">🏷️</div>
             <h3>ยังไม่มี Units สำหรับสินค้านี้</h3>
-            <p>กดปุ่ม &quot;เพิ่ม Unit&quot; เพื่อเพิ่มรายการอุปกรณ์รายชิ้นพร้อม QR Code</p>
+            <p style={{ marginBottom: '16px' }}>
+              สร้าง QR Code อัตโนมัติตามจำนวน ({item.totalQuantity} ชิ้น) หรือเพิ่มทีละชิ้นได้
+            </p>
+            {item.totalQuantity > 0 && (
+              <button
+                className="form-submit-btn"
+                style={{ width: 'auto', padding: '10px 20px' }}
+                onClick={handleAutoGenerate}
+              >
+                สร้าง QR อัตโนมัติ {item.totalQuantity} ชิ้น
+              </button>
+            )}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

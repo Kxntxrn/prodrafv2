@@ -254,14 +254,46 @@ export async function saveItem(
     }
     const ref = doc(collection(db, 'items'));
     await setDoc(ref, { ...fields, createdAt: now, updatedAt: now });
+    // shortcut: auto-generates up to 100 units per item creation, upgrade to batched backend job if bulk >100
+    const unitCount = Math.min(Math.max(0, Math.floor(fields.totalQuantity)), 100);
+    await generateUnitsForItem(ref.id, fields.name, unitCount, fields.location ?? '', now);
     await writeLog(
       'CREATE_ITEM',
-      `สร้างสินค้าใหม่: ${fields.name} (จำนวนรวม: ${fields.totalQuantity} ${fields.unit})`,
+      `สร้างสินค้าใหม่: ${fields.name} (จำนวนรวม: ${fields.totalQuantity} ${fields.unit}, สร้าง QR อัตโนมัติ ${unitCount} ชิ้น)`,
       actorEmail,
     );
   } catch (error) {
     asAppError(error);
   }
+}
+
+export async function generateUnitsForItem(
+  itemId: string,
+  itemName: string,
+  count: number,
+  location = '',
+  timestamp = new Date().toISOString(),
+): Promise<number> {
+  const safeCount = Math.min(Math.max(0, Math.floor(count)), 100);
+  if (safeCount === 0) return 0;
+  const prefix = itemName.trim().slice(0, 12) || 'UNIT';
+  await Promise.all(
+    Array.from({ length: safeCount }, (_, idx) => {
+      const unitRef = doc(collection(db, 'items', itemId, 'units'));
+      const serial = `${prefix}-${String(idx + 1).padStart(3, '0')}`;
+      return setDoc(unitRef, {
+        itemId,
+        serial,
+        status: 'available',
+        location,
+        notes: '',
+        qrId: unitRef.id,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+    }),
+  );
+  return safeCount;
 }
 
 export async function removeItem(id: string, name: string, actorEmail: string): Promise<void> {
@@ -273,52 +305,193 @@ export async function removeItem(id: string, name: string, actorEmail: string): 
   }
 }
 
-export async function createBorrowRequest(input: {
+export async function autoBorrowItem(input: {
   user: AppUser;
   item: Item;
   quantity: number;
   borrowDate: string;
   expectedReturnDate: string;
   reason: string;
+  unitId?: string;
 }): Promise<void> {
   try {
-    if (input.item.availableQuantity < input.quantity) {
-      throw new AppError(
-        `สินค้า ${input.item.name} คงเหลือไม่พอ (คงเหลือ ${input.item.availableQuantity} ${input.item.unit})`,
-      );
-    }
+    let errorMessage = '';
+    let borrowedSerial = '';
     const now = new Date().toISOString();
-    const ref = doc(collection(db, 'borrowings'));
-    await setDoc(ref, {
-      userId: {
-        _id: input.user._id,
-        firebaseUid: input.user.firebaseUid,
-        email: input.user.email,
-        displayName: input.user.displayName,
-        role: input.user.role,
-        phone: input.user.phone || '',
-        department: input.user.department || '',
-      },
-      firebaseUid: input.user.firebaseUid,
-      items: [
-        {
-          _id: input.item._id,
-          itemId: input.item._id,
-          itemName: input.item.name,
-          quantity: input.quantity,
+
+    await runTransaction(db, async (tx) => {
+      errorMessage = '';
+      const itemRef = doc(db, 'items', input.item._id);
+      const unitRef = input.unitId ? doc(db, 'items', input.item._id, 'units', input.unitId) : null;
+      const [itemSnap, unitSnap] = await Promise.all([
+        tx.get(itemRef),
+        unitRef ? tx.get(unitRef) : Promise.resolve(null),
+      ]);
+
+      if (!itemSnap.exists()) {
+        errorMessage = 'ไม่พบสินค้าในระบบ';
+        return;
+      }
+      const itemData = itemSnap.data() as Item;
+      if (itemData.status !== 'active') {
+        errorMessage = 'สินค้านี้งดให้บริการชั่วคราว';
+        return;
+      }
+      const available = Number(itemData.availableQuantity || 0);
+      if (available < input.quantity) {
+        errorMessage = `สินค้า ${itemData.name} คงเหลือไม่พอ (คงเหลือ ${available} ${itemData.unit})`;
+        return;
+      }
+
+      if (unitRef && unitSnap) {
+        if (!unitSnap.exists()) {
+          errorMessage = 'ไม่พบรหัสอุปกรณ์ชิ้นนี้ในระบบ';
+          return;
+        }
+        const unitData = unitSnap.data() as Unit;
+        if (unitData.status !== 'available') {
+          errorMessage = `อุปกรณ์ ${unitData.serial} ไม่ว่างในขณะนี้`;
+          return;
+        }
+        borrowedSerial = unitData.serial;
+        tx.update(unitRef, { status: 'borrowed', updatedAt: now });
+      }
+
+      tx.update(itemRef, {
+        availableQuantity: available - input.quantity,
+        updatedAt: now,
+      });
+
+      const borrowRef = doc(collection(db, 'borrowings'));
+      tx.set(borrowRef, {
+        userId: {
+          _id: input.user._id,
+          firebaseUid: input.user.firebaseUid,
+          email: input.user.email,
+          displayName: input.user.displayName,
+          role: input.user.role,
+          phone: input.user.phone || '',
+          department: input.user.department || '',
         },
-      ],
-      borrowDate: input.borrowDate,
-      expectedReturnDate: new Date(input.expectedReturnDate).toISOString(),
-      reason: input.reason,
-      status: 'pending',
-      notes: '',
-      createdAt: now,
-      updatedAt: now,
+        firebaseUid: input.user.firebaseUid,
+        items: [
+          {
+            _id: input.item._id,
+            itemId: input.item._id,
+            itemName: input.item.name,
+            quantity: input.quantity,
+            ...(borrowedSerial ? { serialNumber: borrowedSerial } : {}),
+          },
+        ],
+        borrowDate: input.borrowDate,
+        expectedReturnDate: new Date(input.expectedReturnDate).toISOString(),
+        reason: input.reason,
+        status: 'borrowed',
+        notes: 'อนุมัติอัตโนมัติ',
+        createdAt: now,
+        updatedAt: now,
+      });
     });
+
+    if (errorMessage) throw new AppError(errorMessage);
     await writeLog(
-      'SUBMIT_BORROW',
-      `ส่งคำขอยืม: ${input.item.name} (จำนวน ${input.quantity}) | เหตุผล: ${input.reason}`,
+      'AUTO_BORROW',
+      `ยืมอัตโนมัติ: ${input.item.name}${borrowedSerial ? ` [${borrowedSerial}]` : ''} (จำนวน ${input.quantity}) | เหตุผล: ${input.reason}`,
+      input.user.email,
+    );
+  } catch (error) {
+    asAppError(error);
+  }
+}
+
+export async function autoReturnBorrowing(input: {
+  borrowingId: string;
+  user: AppUser;
+  unitId?: string;
+}): Promise<void> {
+  try {
+    // Resolve linked unitId before transaction if not explicitly provided.
+    let resolvedUnitId = input.unitId;
+    const preSnap = await getDoc(doc(db, 'borrowings', input.borrowingId));
+    if (!preSnap.exists()) throw new AppError('ไม่พบรายการยืม');
+    const preBorrow = preSnap.data() as Borrowing;
+    const primaryLine = preBorrow.items?.[0];
+
+    if (!resolvedUnitId && primaryLine?.itemId && primaryLine.serialNumber) {
+      const unitMatches = await getDocs(
+        query(
+          collection(db, 'items', primaryLine.itemId, 'units'),
+          where('serial', '==', primaryLine.serialNumber),
+        ),
+      );
+      resolvedUnitId = unitMatches.docs[0]?.id;
+    }
+
+    let errorMessage = '';
+    const now = new Date().toISOString();
+
+    await runTransaction(db, async (tx) => {
+      errorMessage = '';
+      const borrowRef = doc(db, 'borrowings', input.borrowingId);
+      const itemRef = primaryLine?.itemId ? doc(db, 'items', primaryLine.itemId) : null;
+      const unitRef =
+        primaryLine?.itemId && resolvedUnitId
+          ? doc(db, 'items', primaryLine.itemId, 'units', resolvedUnitId)
+          : null;
+
+      const [borrowSnap, itemSnap, unitSnap] = await Promise.all([
+        tx.get(borrowRef),
+        itemRef ? tx.get(itemRef) : Promise.resolve(null),
+        unitRef ? tx.get(unitRef) : Promise.resolve(null),
+      ]);
+
+      if (!borrowSnap.exists()) {
+        errorMessage = 'ไม่พบรายการยืม';
+        return;
+      }
+      const borrowing = borrowSnap.data() as Borrowing;
+      if (borrowing.firebaseUid !== input.user.firebaseUid && input.user.role !== 'admin') {
+        errorMessage = 'คุณไม่มีสิทธิ์คืนรายการยืมนี้';
+        return;
+      }
+      if (borrowing.status !== 'borrowed' && borrowing.status !== 'overdue') {
+        errorMessage = 'รายการนี้ถูกคืนไปแล้วหรือยังไม่ได้ยืม';
+        return;
+      }
+
+      if (itemRef && itemSnap?.exists() && primaryLine) {
+        const itemData = itemSnap.data() as Item;
+        const available = Number(itemData.availableQuantity || 0);
+        const total = Number(itemData.totalQuantity || available);
+        tx.update(itemRef, {
+          availableQuantity:
+            total > 0
+              ? Math.min(total, available + primaryLine.quantity)
+              : available + primaryLine.quantity,
+          updatedAt: now,
+        });
+      }
+
+      if (unitRef && unitSnap?.exists()) {
+        const unitData = unitSnap.data() as Unit;
+        if (unitData.status === 'borrowed') {
+          tx.update(unitRef, { status: 'available', updatedAt: now });
+        }
+      }
+
+      tx.update(borrowRef, {
+        status: 'returned',
+        actualReturnDate: now,
+        updatedAt: now,
+      });
+    });
+
+    if (errorMessage) throw new AppError(errorMessage);
+    await writeLog(
+      'AUTO_RETURN',
+      `คืนอุปกรณ์อัตโนมัติ: ${primaryLine?.itemName ?? input.borrowingId}${
+        primaryLine?.serialNumber ? ` [${primaryLine.serialNumber}]` : ''
+      }`,
       input.user.email,
     );
   } catch (error) {
@@ -515,12 +688,24 @@ export interface Unit {
 }
 
 export function encodeQrContent(unit: Unit): string {
-  return `${unit.itemId}::${unit._id}::${unit.serial}`;
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://qrcodeborrowdiwa.web.app';
+  return `${origin}/#/items/${encodeURIComponent(unit.itemId)}?unit=${encodeURIComponent(unit._id)}`;
 }
 
 export function decodeQrContent(
   raw: string,
 ): { itemId: string; unitId: string; serial: string } | null {
+  const hashIndex = raw.indexOf('#/items/');
+  if (hashIndex !== -1) {
+    const fragment = raw.slice(hashIndex + '#/items/'.length);
+    const [rawItemId, queryString = ''] = fragment.split('?');
+    const itemId = decodeURIComponent(rawItemId || '');
+    const unitId = new URLSearchParams(queryString).get('unit') || '';
+    if (itemId && unitId) {
+      return { itemId, unitId, serial: '' };
+    }
+  }
   const parts = raw.split('::');
   if (parts.length < 3) return null;
   const [itemId, unitId, ...serialParts] = parts;
