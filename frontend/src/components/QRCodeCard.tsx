@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { encodeQrContent, type Unit } from '../lib/db';
+import { escapeHtml } from '../utils/format';
 
 interface QRCodeCardProps {
   unit: Unit;
@@ -28,7 +29,7 @@ export function QRCodeCard({ unit, itemName }: QRCodeCardProps) {
     win.document.write(`
       <html>
         <head>
-          <title>QR Code - ${unit.serial}</title>
+          <title>QR Code - ${escapeHtml(unit.serial)}</title>
           <style>
             body {
               display: flex;
@@ -48,9 +49,9 @@ export function QRCodeCard({ unit, itemName }: QRCodeCardProps) {
         </head>
         <body>
           <img src="${dataUrl}" alt="QR Code" />
-          <div class="serial">${unit.serial}</div>
-          <div class="item">${itemName}</div>
-          <div class="uid">ID: ${unit._id}</div>
+          <div class="serial">${escapeHtml(unit.serial)}</div>
+          <div class="item">${escapeHtml(itemName)}</div>
+          <div class="uid">ID: ${escapeHtml(unit._id)}</div>
         </body>
       </html>
     `);

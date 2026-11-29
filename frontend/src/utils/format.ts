@@ -9,7 +9,50 @@ export function formatDate(dateString?: string): string {
   });
 }
 
-export function getStatusText(status: string): string {
+const MS_PER_DAY = 86_400_000;
+
+export function getOverdueDays(
+  borrowing: { status: string; expectedReturnDate?: string },
+  now = new Date(),
+): number {
+  if (borrowing.status !== 'borrowed' && borrowing.status !== 'overdue') return 0;
+  if (!borrowing.expectedReturnDate) return 0;
+  const due = new Date(borrowing.expectedReturnDate);
+  if (Number.isNaN(due.getTime())) return 0;
+  // Treat the entire due date as valid until end of that local day.
+  const endOfDueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate(), 23, 59, 59, 999);
+  const diffMs = now.getTime() - endOfDueDay.getTime();
+  return diffMs > 0 ? Math.ceil(diffMs / MS_PER_DAY) : 0;
+}
+
+export function getEffectiveBorrowStatus(
+  borrowing: { status: string; expectedReturnDate?: string },
+  now = new Date(),
+): string {
+  return getOverdueDays(borrowing, now) > 0 ? 'overdue' : borrowing.status;
+}
+
+export function getCategoryLabel(category: string): string {
+  switch (category) {
+    case 'equipment':
+      return 'อุปกรณ์';
+    case 'device':
+      return 'อิเล็กทรอนิกส์';
+    case 'tool':
+      return 'เครื่องมือ';
+    case 'book':
+      return 'หนังสือ';
+    case 'other':
+      return 'อื่นๆ';
+    default:
+      return category;
+  }
+}
+
+export function getStatusText(status: string, overdueDays = 0): string {
+  if (status === 'overdue' && overdueDays > 0) {
+    return `เกินกำหนด ${overdueDays} วัน`;
+  }
   switch (status) {
     case 'pending':
       return 'รอการอนุมัติ';
@@ -42,4 +85,33 @@ export function getStatusClass(status: string): string {
     default:
       return 'status-badge';
   }
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeCsvCell(raw: string): string {
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function downloadCsv(filename: string, headers: string[], rows: string[][]): void {
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map((cell) => escapeCsvCell(cell ?? '')).join(',')),
+  ];
+  // UTF-8 BOM ensures Microsoft Excel renders Thai characters cleanly.
+  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }

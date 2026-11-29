@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import QRCode from 'qrcode';
 import {
   listUnits,
   addUnit,
   updateUnit,
   deleteUnit,
+  encodeQrContent,
   generateUnitsForItem,
   type Item,
   type Unit,
 } from '../lib/db';
+import { escapeHtml } from '../utils/format';
 import { QRCodeCard } from './QRCodeCard';
 
 interface UnitsModalProps {
@@ -136,6 +139,67 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
     }
   };
 
+  const handlePrintAll = async () => {
+    if (units.length === 0) return;
+    const win = window.open('', '_blank');
+    if (!win) {
+      onToast('กรุณาอนุญาตป๊อปอัปเพื่อพิมพ์ป้าย QR', 'warning');
+      return;
+    }
+    try {
+      const cards = await Promise.all(
+        units.map(async (unit) => {
+          const dataUrl = await QRCode.toDataURL(encodeQrContent(unit), {
+            width: 160,
+            margin: 1,
+            color: { dark: '#000000', light: '#ffffff' },
+          });
+          return `
+            <div class="label">
+              <img src="${dataUrl}" alt="${escapeHtml(unit.serial)}" />
+              <div class="serial">${escapeHtml(unit.serial)}</div>
+              <div class="item">${escapeHtml(item.name)}</div>
+            </div>
+          `;
+        }),
+      );
+      win.document.write(`
+        <html>
+          <head>
+            <title>QR Labels - ${escapeHtml(item.name)}</title>
+            <style>
+              @page { size: A4; margin: 10mm; }
+              body { margin: 0; font-family: 'IBM Plex Sans Thai', 'Sarabun', sans-serif; background: #fff; }
+              .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+              .label {
+                border: 1px dashed #cbd5e1;
+                border-radius: 8px;
+                padding: 12px 8px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                text-align: center;
+                break-inside: avoid;
+                page-break-inside: avoid;
+              }
+              img { width: 136px; height: 136px; display: block; }
+              .serial { font-size: 13px; font-weight: 700; margin-top: 6px; color: #111; }
+              .item { font-size: 11px; color: #555; margin-top: 2px; }
+            </style>
+          </head>
+          <body>
+            <div class="grid">${cards.join('')}</div>
+            <script>window.onload = () => { window.focus(); window.print(); };</script>
+          </body>
+        </html>
+      `);
+      win.document.close();
+    } catch (err) {
+      win.close();
+      onToast(err instanceof Error ? err.message : 'สร้างหน้าพิมพ์ QR ไม่สำเร็จ', 'error');
+    }
+  };
+
   return (
     <div className="modal-overlay">
       <div
@@ -161,7 +225,25 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
           </button>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: '8px',
+            flexWrap: 'wrap',
+            marginBottom: '16px',
+          }}
+        >
+          {units.length > 0 && (
+            <button
+              type="button"
+              className="btn-sm btn-edit"
+              style={{ padding: '8px 14px', fontSize: '13px' }}
+              onClick={handlePrintAll}
+            >
+              🖨️ พิมพ์ป้ายทั้งหมด ({units.length})
+            </button>
+          )}
           <button
             className="form-submit-btn"
             style={{ width: 'auto', padding: '8px 16px' }}

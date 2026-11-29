@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Item } from '../lib/db';
+import { getCategoryLabel } from '../utils/format';
 
 interface InventoryPageProps {
   items: Item[];
@@ -9,12 +10,17 @@ interface InventoryPageProps {
 
 export function InventoryPage({ items, userName, onSelectItem }: InventoryPageProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
-  const filteredItems = items.filter(
-    (item) =>
+  const categories = Array.from(new Set(items.map((item) => item.category)));
+
+  const filteredItems = items.filter((item) => {
+    const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
+    const matchesSearch =
       item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (item.description && item.description.toLowerCase().includes(searchTerm.toLowerCase())),
-  );
+      (item.description && item.description.toLowerCase().includes(searchTerm.toLowerCase()));
+    return matchesCategory && matchesSearch;
+  });
 
   const readyItems = items.filter((item) => item.availableQuantity > 0).length;
   const totalAvailableUnits = items.reduce((sum, item) => sum + item.availableQuantity, 0);
@@ -98,18 +104,40 @@ export function InventoryPage({ items, userName, onSelectItem }: InventoryPagePr
         </div>
       </div>
 
+      {categories.length > 1 && (
+        <div className="filter-chips" role="group" aria-label="กรองตามหมวดหมู่">
+          <button
+            type="button"
+            className={`filter-chip ${selectedCategory === 'all' ? 'active' : ''}`}
+            onClick={() => setSelectedCategory('all')}
+          >
+            ทั้งหมด ({items.length})
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`filter-chip ${selectedCategory === cat ? 'active' : ''}`}
+              onClick={() => setSelectedCategory(cat)}
+            >
+              {getCategoryLabel(cat)} ({items.filter((i) => i.category === cat).length})
+            </button>
+          ))}
+        </div>
+      )}
+
       {filteredItems.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">📦</div>
           <h3>ไม่พบพัสดุที่ค้นหา</h3>
-          <p>ลองใช้คำค้นหาอื่นๆ หรือติดต่อผู้ดูแลระบบ</p>
+          <p>ลองใช้คำค้นหาอื่นๆ หรือเปลี่ยนหมวดหมู่ที่เลือก</p>
         </div>
       ) : (
         <div className="item-grid">
           {filteredItems.map((item) => (
             <div key={item._id} className="item-card" onClick={() => onSelectItem(item._id)}>
               <div className="item-card-header">
-                <span className="item-category-badge">{item.category}</span>
+                <span className="item-category-badge">{getCategoryLabel(item.category)}</span>
                 <span
                   className={
                     item.availableQuantity > 0
