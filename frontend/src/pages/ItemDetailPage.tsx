@@ -1,5 +1,12 @@
-import { useState, type FormEvent } from 'react';
-import type { Item } from '../lib/db';
+import { useEffect, useState, type FormEvent } from 'react';
+import { listUnits, type Item, type Unit } from '../lib/db';
+
+const UNIT_STATUS_LABEL: Record<Unit['status'], string> = {
+  available: '🟢 ว่าง',
+  borrowed: '🟡 ถูกยืม',
+  maintenance: '🔧 ซ่อมบำรุง',
+  lost: '🔴 สูญหาย',
+};
 
 interface ItemDetailPageProps {
   item: Item;
@@ -29,6 +36,21 @@ export function ItemDetailPage({
   const [borrowQty, setBorrowQty] = useState(1);
   const [expectedReturnDate, setExpectedReturnDate] = useState(defaultReturnDateString);
   const [borrowReason, setBorrowReason] = useState('');
+  const [units, setUnits] = useState<Unit[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    listUnits(item._id)
+      .then((rows) => {
+        if (active) setUnits(rows);
+      })
+      .catch(() => {
+        if (active) setUnits([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [item._id]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -120,6 +142,46 @@ export function ItemDetailPage({
               </span>
             </div>
           </div>
+
+          {units.length > 0 && (
+            <div style={{ marginTop: '20px' }}>
+              <div className="item-detail-label" style={{ marginBottom: '8px' }}>
+                รายการอุปกรณ์รายชิ้น ({units.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {units.map((u) => (
+                  <div
+                    key={u._id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      background: 'rgba(255,255,255,0.03)',
+                      fontSize: '13px',
+                    }}
+                  >
+                    <span>
+                      {u.serial}
+                      {u.location ? ` · ${u.location}` : ''}
+                    </span>
+                    <span
+                      className={
+                        u.status === 'available'
+                          ? 'status-badge available'
+                          : u.status === 'lost'
+                            ? 'status-badge unavailable'
+                            : 'status-badge maintenance'
+                      }
+                    >
+                      {UNIT_STATUS_LABEL[u.status]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="borrow-form-panel">

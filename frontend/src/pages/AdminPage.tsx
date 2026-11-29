@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import type { AuditLog, Borrowing, Item } from '../lib/db';
-import { type Unit } from '../lib/db';
+import type { AuditLog, Borrowing, Item, Unit } from '../lib/db';
+import { getUnit, updateUnit } from '../lib/db';
 import { formatDate, getStatusClass, getStatusText } from '../utils/format';
 import { QRScanner, type QRScanResult } from '../components/QRScanner';
 import { UnitsModal } from '../components/UnitsModal';
@@ -43,6 +43,7 @@ export function AdminPage({
   const [selectedItemForUnits, setSelectedItemForUnits] = useState<Item | null>(null);
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
+  const [updatingScanUnit, setUpdatingScanUnit] = useState(false);
 
   const handleScanResult = useCallback(
     async (result: QRScanResult) => {
@@ -55,7 +56,6 @@ export function AdminPage({
         loading: true,
       });
       try {
-        const { getUnit } = await import('../lib/db');
         const unit = await getUnit(result.itemId, result.unitId);
         setScanResult((prev) => (prev ? { ...prev, unit, loading: false } : null));
       } catch {
@@ -64,6 +64,31 @@ export function AdminPage({
     },
     [items],
   );
+
+  // shortcut: toggles unit status only without linking to a borrowing record, upgrade when borrowings track unitId
+  const handleQuickUnitStatus = async (nextStatus: 'available' | 'borrowed') => {
+    if (!scanResult?.unit) return;
+    setUpdatingScanUnit(true);
+    try {
+      await updateUnit(
+        scanResult.raw.itemId,
+        scanResult.unit._id,
+        { status: nextStatus },
+        actorEmail,
+      );
+      setScanResult((prev) =>
+        prev?.unit ? { ...prev, unit: { ...prev.unit, status: nextStatus } } : prev,
+      );
+      onToast(
+        nextStatus === 'borrowed' ? 'บันทึกการรับของ (ถูกยืม) แล้ว' : 'บันทึกการคืนของ (ว่าง) แล้ว',
+        'success',
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'อัปเดตสถานะไม่สำเร็จ', 'error');
+    } finally {
+      setUpdatingScanUnit(false);
+    }
+  };
 
   const STATUS_LABEL: Record<Unit['status'], string> = {
     available: '🟢 ว่าง',
@@ -467,8 +492,26 @@ export function AdminPage({
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {scanResult.unit.status === 'available' && (
+                    <button
+                      className="btn-sm btn-approve"
+                      disabled={updatingScanUnit}
+                      onClick={() => handleQuickUnitStatus('borrowed')}
+                    >
+                      📤 บันทึกรับของ
+                    </button>
+                  )}
+                  {scanResult.unit.status === 'borrowed' && (
+                    <button
+                      className="btn-sm btn-approve"
+                      disabled={updatingScanUnit}
+                      onClick={() => handleQuickUnitStatus('available')}
+                    >
+                      📥 บันทึกคืนของ
+                    </button>
+                  )}
                   <button
-                    className="btn-sm btn-approve"
+                    className="btn-sm btn-edit"
                     onClick={() => {
                       const item = items.find((i) => i._id === scanResult.raw.itemId);
                       if (item) setSelectedItemForUnits(item);
