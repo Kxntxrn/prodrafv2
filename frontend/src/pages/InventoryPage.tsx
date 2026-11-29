@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Item } from '../lib/db';
-import { getCategoryLabel } from '../utils/format';
+import { getCategoryLabel, sanitizeImageUrl } from '../utils/format';
 
 interface InventoryPageProps {
   items: Item[];
@@ -122,41 +122,39 @@ export function InventoryPage({ items, userName, onSelectItem }: InventoryPagePr
       ) : (
         <>
           <div className="item-grid">
-            {visibleItems.map((item) => (
-              <div key={item._id} className="item-card" onClick={() => onSelectItem(item._id)}>
-                {item.imageUrl && (
-                  <img
-                    src={item.imageUrl}
-                    alt={item.name}
-                    className="item-card-thumb"
-                    loading="lazy"
-                  />
-                )}
-                <div className="item-card-header">
-                  <span className="item-category-badge">{getCategoryLabel(item.category)}</span>
-                  <span
-                    className={
-                      item.availableQuantity > 0
-                        ? 'status-badge available'
-                        : 'status-badge unavailable'
-                    }
-                  >
-                    {item.availableQuantity > 0 ? 'ว่าง' : 'หมด'}
-                  </span>
-                </div>
-                <h3 className="item-card-title">{item.name}</h3>
-                <p className="item-card-desc">
-                  {item.description || 'ไม่มีคำอธิบายสำหรับสินค้านี้'}
-                </p>
-                <div className="item-card-footer">
-                  <div className="item-qty">
-                    <span>คงเหลือ: </span>
-                    {item.availableQuantity} / {item.totalQuantity} {item.unit}
+            {visibleItems.map((item) => {
+              const safeImg = sanitizeImageUrl(item.imageUrl);
+              return (
+                <div key={item._id} className="item-card" onClick={() => onSelectItem(item._id)}>
+                  {safeImg && (
+                    <img src={safeImg} alt={item.name} className="item-card-thumb" loading="lazy" />
+                  )}
+                  <div className="item-card-header">
+                    <span className="item-category-badge">{getCategoryLabel(item.category)}</span>
+                    <span
+                      className={
+                        item.availableQuantity > 0
+                          ? 'status-badge available'
+                          : 'status-badge unavailable'
+                      }
+                    >
+                      {item.availableQuantity > 0 ? 'ว่าง' : 'หมด'}
+                    </span>
                   </div>
-                  <span className="item-card-action">รายละเอียด →</span>
+                  <h3 className="item-card-title">{item.name}</h3>
+                  <p className="item-card-desc">
+                    {item.description || 'ไม่มีคำอธิบายสำหรับสินค้านี้'}
+                  </p>
+                  <div className="item-card-footer">
+                    <div className="item-qty">
+                      <span>คงเหลือ: </span>
+                      {item.availableQuantity} / {item.totalQuantity} {item.unit}
+                    </div>
+                    <span className="item-card-action">รายละเอียด →</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {hasMore && (

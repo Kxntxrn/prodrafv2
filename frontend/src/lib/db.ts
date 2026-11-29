@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { db } from '../config/firebase';
+import { sanitizeImageUrl } from '../utils/format';
 
 export interface Item {
   _id: string;
@@ -201,23 +202,40 @@ export async function saveItem(
 ): Promise<void> {
   try {
     const now = new Date().toISOString();
+    const totalQuantity = Math.max(0, Math.floor(Number(fields.totalQuantity) || 0));
+    const availableQuantity = Math.min(
+      totalQuantity,
+      Math.max(0, Math.floor(Number(fields.availableQuantity) || 0)),
+    );
+    const cleanFields = {
+      ...fields,
+      totalQuantity,
+      availableQuantity,
+      imageUrl: sanitizeImageUrl(fields.imageUrl),
+    };
     if (id) {
-      await updateDoc(doc(db, 'items', id), { ...fields, updatedAt: now });
-      await writeLog(
+      await updateDoc(doc(db, 'items', id), { ...cleanFields, updatedAt: now });
+      writeLog(
         'UPDATE_ITEM',
-        `อัปเดตสินค้า: ${fields.name} (คงเหลือ: ${fields.availableQuantity}/${fields.totalQuantity} ${fields.unit})`,
+        `อัปเดตสินค้า: ${cleanFields.name} (คงเหลือ: ${availableQuantity}/${totalQuantity} ${cleanFields.unit})`,
         actorEmail,
       );
       return;
     }
     const ref = doc(collection(db, 'items'));
-    await setDoc(ref, { ...fields, createdAt: now, updatedAt: now });
+    await setDoc(ref, { ...cleanFields, createdAt: now, updatedAt: now });
     // shortcut: auto-generates up to 100 units per item creation, upgrade to batched backend job if bulk >100
-    const unitCount = Math.min(Math.max(0, Math.floor(fields.totalQuantity)), 100);
-    await generateUnitsForItem(ref.id, fields.name, unitCount, fields.location ?? '', now);
-    await writeLog(
+    const unitCount = Math.min(totalQuantity, 100);
+    await generateUnitsForItem(
+      ref.id,
+      cleanFields.name,
+      unitCount,
+      cleanFields.location ?? '',
+      now,
+    );
+    writeLog(
       'CREATE_ITEM',
-      `สร้างสินค้าใหม่: ${fields.name} (จำนวนรวม: ${fields.totalQuantity} ${fields.unit}, สร้าง QR อัตโนมัติ ${unitCount} ชิ้น)`,
+      `สร้างสินค้าใหม่: ${cleanFields.name} (จำนวนรวม: ${totalQuantity} ${cleanFields.unit}, สร้าง QR อัตโนมัติ ${unitCount} ชิ้น)`,
       actorEmail,
     );
   } catch (error) {
@@ -315,7 +333,11 @@ export async function autoBorrowItem(input: {
           return;
         }
         borrowedSerial = unitData.serial;
-        tx.update(unitRef, { status: 'borrowed', updatedAt: now });
+        tx.update(unitRef, {
+          status: 'borrowed',
+          borrowedByUid: input.user.firebaseUid,
+          updatedAt: now,
+        });
       }
 
       tx.update(itemRef, {
@@ -442,6 +464,7 @@ export async function autoReturnBorrowing(input: {
         if (unitData.status === 'borrowed') {
           tx.update(unitRef, {
             status: isDamaged ? 'maintenance' : 'available',
+            borrowedByUid: '',
             updatedAt: now,
           });
         }
@@ -658,9 +681,10 @@ export interface Unit {
   itemId: string;
   serial: string;
   status: 'available' | 'borrowed' | 'maintenance' | 'lost';
+  borrowedByUid?: string;
   location?: string;
   notes?: string;
-  qrId: string; // = _id — encoded in QR as "itemId::unitId::serial"
+  qrId: string; // = _id
   createdAt: string;
   updatedAt: string;
 }
@@ -832,7 +856,11 @@ export async function processUnitScanAction(input: {
             status: 'borrowed',
             updatedAt: now,
           });
-          tx.update(unitRef, { status: 'borrowed', updatedAt: now });
+          tx.update(unitRef, {
+            status: 'borrowed',
+            borrowedByUid: borrowing.firebaseUid,
+            updatedAt: now,
+          });
           return;
         }
 
@@ -854,7 +882,7 @@ export async function processUnitScanAction(input: {
           actualReturnDate: now,
           updatedAt: now,
         });
-        tx.update(unitRef, { status: 'available', updatedAt: now });
+        tx.update(unitRef, { status: 'available', borrowedByUid: '', updatedAt: now });
         return;
       }
 
@@ -870,6 +898,7 @@ export async function processUnitScanAction(input: {
       }
       tx.update(unitRef, {
         status: input.action === 'checkout' ? 'borrowed' : 'available',
+        borrowedByUid: '',
         updatedAt: now,
       });
     });

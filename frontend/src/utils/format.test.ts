@@ -5,6 +5,7 @@ import {
   getEffectiveBorrowStatus,
   getOverdueDays,
   getStatusText,
+  sanitizeImageUrl,
 } from './format';
 
 describe('overdue helpers', () => {
@@ -51,5 +52,16 @@ describe('formatters and escaping', () => {
   it('formats Thai category and overdue status labels', () => {
     expect(getCategoryLabel('device')).toBe('อิเล็กทรอนิกส์');
     expect(getStatusText('overdue', 3)).toBe('เกินกำหนด 3 วัน');
+  });
+
+  it('allows only HTTPS or safe raster data URLs for item images', () => {
+    expect(sanitizeImageUrl('https://example.com/photo.jpg')).toBe('https://example.com/photo.jpg');
+    expect(sanitizeImageUrl('data:image/jpeg;base64,/9j/4AAQ')).toBe(
+      'data:image/jpeg;base64,/9j/4AAQ',
+    );
+    expect(sanitizeImageUrl('javascript:alert(1)')).toBe('');
+    expect(sanitizeImageUrl('http://insecure.example.com/a.jpg')).toBe('');
+    expect(sanitizeImageUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe('');
+    expect(sanitizeImageUrl('data:text/html;base64,PHNjcmlwdD4=')).toBe('');
   });
 });

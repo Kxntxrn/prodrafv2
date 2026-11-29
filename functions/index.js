@@ -48,7 +48,7 @@ exports.borrowItem = onCall({ region: 'asia-southeast1' }, async (request) => {
         throw new HttpsError('failed-precondition', 'อุปกรณ์ชิ้นนี้ไม่ว่างในขณะนี้');
       }
       serialNumber = unit.serial;
-      tx.update(unitRef, { status: 'borrowed', updatedAt: now });
+      tx.update(unitRef, { status: 'borrowed', borrowedByUid: uid, updatedAt: now });
     }
 
     tx.update(itemRef, {
@@ -136,7 +136,11 @@ exports.returnItem = onCall({ region: 'asia-southeast1' }, async (request) => {
     }
 
     if (unitRef && unitSnap?.exists && unitSnap.data().status === 'borrowed') {
-      tx.update(unitRef, { status: isDamaged ? 'maintenance' : 'available', updatedAt: now });
+      tx.update(unitRef, {
+        status: isDamaged ? 'maintenance' : 'available',
+        borrowedByUid: '',
+        updatedAt: now,
+      });
     }
 
     const trimmed = String(returnNote || '').trim();

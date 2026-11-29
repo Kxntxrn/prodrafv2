@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Item } from '../lib/db';
+import { sanitizeImageUrl } from '../utils/format';
 
 interface ItemModalProps {
   editingItem: Item | null;
@@ -70,6 +71,11 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
       return;
     }
 
+    if (imageUrl.trim() && !sanitizeImageUrl(imageUrl)) {
+      onWarning('ลิงก์รูปภาพต้องขึ้นต้นด้วย https:// เท่านั้น');
+      return;
+    }
+
     const availableQuantity = editingItem
       ? Math.max(0, totalQuantity - (editingItem.totalQuantity - editingItem.availableQuantity))
       : totalQuantity;
@@ -83,7 +89,7 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
         unit,
         description,
         location,
-        imageUrl: imageUrl.trim(),
+        imageUrl: sanitizeImageUrl(imageUrl),
         status,
       },
       editingItem?._id || null,
@@ -106,9 +112,9 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
           <div className="form-group">
             <label className="form-label">รูปภาพอุปกรณ์ (อัปโหลดหรือวางลิงก์รูป)</label>
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-              {imageUrl && (
+              {sanitizeImageUrl(imageUrl) && (
                 <img
-                  src={imageUrl}
+                  src={sanitizeImageUrl(imageUrl)}
                   alt="ตัวอย่างรูปอุปกรณ์"
                   style={{
                     width: '64px',

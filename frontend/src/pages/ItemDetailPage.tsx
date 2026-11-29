@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { listUnits, type Borrowing, type Item, type Unit } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
-import { getCategoryLabel } from '../utils/format';
+import { getCategoryLabel, sanitizeImageUrl } from '../utils/format';
 
 const UNIT_STATUS_LABEL: Record<Unit['status'], string> = {
   available: 'ว่าง',
@@ -176,8 +176,12 @@ export function ItemDetailPage({
 
       <div className="item-detail-container">
         <div className="item-info-panel">
-          {item.imageUrl && (
-            <img src={item.imageUrl} alt={item.name} className="item-detail-thumb" />
+          {sanitizeImageUrl(item.imageUrl) && (
+            <img
+              src={sanitizeImageUrl(item.imageUrl)}
+              alt={item.name}
+              className="item-detail-thumb"
+            />
           )}
           <div className="item-info-header">
             <h1 className="page-title" style={{ margin: 0 }}>

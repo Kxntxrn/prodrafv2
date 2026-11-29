@@ -23,14 +23,27 @@ service cloud.firestore {
     // Fields:
     //   - name: string (required, 1..200 chars)
     //   - category: string (required, 'equipment' | 'tool' | 'book' | 'device' | 'other')
-    //   - totalQuantity: number (required, 0..1000000)
-    //   - availableQuantity: number (required, 0..1000000)
+    //   - totalQuantity: int (required, 0..1000000)
+    //   - availableQuantity: int (required, 0..totalQuantity)
     //   - unit: string (required, 1..50 chars)
     //   - description: string (optional, <= 2000 chars)
     //   - location: string (optional, <= 200 chars)
-    //   - imageUrl: string (optional, <= 150000 chars)
+    //   - imageUrl: string (optional, <= 150000 chars, '' | https:// | data:image/(jpeg|png|webp);base64,...)
     //   - status: string (required, 'active' | 'maintenance' | 'discontinued')
     //   - createdAt: string (optional, <= 64 chars)
+    //   - updatedAt: string (optional, <= 64 chars)
+    //
+    // Subcollection: items/{itemId}/units
+    // Document ID: {unitId}
+    // Fields:
+    //   - itemId: string (required, == parent itemId)
+    //   - serial: string (required, 1..200 chars)
+    //   - status: string (required, 'available' | 'borrowed' | 'maintenance' | 'lost')
+    //   - borrowedByUid: string (optional, 0..128 chars; set to borrower UID on borrow, cleared on return)
+    //   - location: string (optional, <= 200 chars)
+    //   - notes: string (optional, <= 1000 chars)
+    //   - qrId: string (required, 1..128 chars)
+    //   - createdAt: string (required, 1..64 chars)
     //   - updatedAt: string (optional, <= 64 chars)
     //
     // Collection: borrowings
@@ -38,14 +51,14 @@ service cloud.firestore {
     // Fields:
     //   - userId: map (required, allowed keys: _id, firebaseUid, email, displayName, role, phone, department)
     //   - firebaseUid: string (required, == request.auth.uid on create, <= 128 chars)
-    //   - items: list (required, 1..50 items)
+    //   - items: list (required, 1..50 items; items[0] validated for itemId, itemName, int quantity 1..100, optional serialNumber/condition)
     //   - borrowDate: string (required, 1..64 chars)
     //   - expectedReturnDate: string (required, 1..64 chars)
-    //   - actualReturnDate: string (optional, <= 64 chars)
+    //   - actualReturnDate: string (optional, <= 64 chars; forbidden on create)
     //   - reason: string (required, 1..1000 chars)
     //   - status: string (required, 'pending' | 'borrowed' on create; 'pending' | 'approved' | 'rejected' | 'borrowed' | 'returned' | 'overdue')
-    //   - approvedBy: map (optional, allowed keys: _id, displayName, email)
-    //   - approvedAt: string (optional, <= 64 chars)
+    //   - approvedBy: map (optional, allowed keys: _id, displayName, email; forbidden on create)
+    //   - approvedAt: string (optional, <= 64 chars; forbidden on create)
     //   - notes: string (optional, <= 1000 chars)
     //   - createdAt: string (required, 1..64 chars)
     //   - updatedAt: string (optional, <= 64 chars)
@@ -53,7 +66,7 @@ service cloud.firestore {
     // Collection: auditLogs
     // Document ID: {id}
     // Fields:
-    //   - action: string (required, 1..100 chars)
+    //   - action: string (required, 1..100 chars; non-admins restricted to LOGIN, SUBMIT_BORROW, AUTO_BORROW, AUTO_RETURN, RETURN_DAMAGED)
     //   - details: string (required, 1..2000 chars)
     //   - performedBy: string (required, == auth token email, 1..254 chars)
     //   - createdAt: string (required, 1..64 chars)
@@ -65,7 +78,7 @@ service cloud.firestore {
     // ===============================================================
 
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null && request.auth.token.email_verified == true;
     }
 
     function isOwner(uid) {
@@ -90,6 +103,14 @@ service cloud.firestore {
 
     function isValidOptionalString(data, field, minLen, maxLen) {
       return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalImageUrl(data) {
+      return !('imageUrl' in data)
+        || (isValidString(data.imageUrl, 0, 150000)
+          && (data.imageUrl == ''
+            || data.imageUrl.matches('^https://.*')
+            || data.imageUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')));
     }
 
     // ===============================================================
@@ -144,12 +165,12 @@ service cloud.firestore {
         ])
         && isValidString(data.name, 1, 200)
         && data.category in ['equipment', 'tool', 'book', 'device', 'other']
-        && data.totalQuantity is number && data.totalQuantity >= 0 && data.totalQuantity <= 1000000
-        && data.availableQuantity is number && data.availableQuantity >= 0 && data.availableQuantity <= 1000000
+        && data.totalQuantity is int && data.totalQuantity >= 0 && data.totalQuantity <= 1000000
+        && data.availableQuantity is int && data.availableQuantity >= 0 && data.availableQuantity <= data.totalQuantity
         && isValidString(data.unit, 1, 50)
         && isValidOptionalString(data, 'description', 0, 2000)
         && isValidOptionalString(data, 'location', 0, 200)
-        && isValidOptionalString(data, 'imageUrl', 0, 150000)
+        && isValidOptionalImageUrl(data)
         && data.status in ['active', 'maintenance', 'discontinued']
         && isValidOptionalString(data, 'createdAt', 1, 64)
         && isValidOptionalString(data, 'updatedAt', 1, 64);
@@ -160,6 +181,7 @@ service cloud.firestore {
           'itemId',
           'serial',
           'status',
+          'borrowedByUid',
           'location',
           'notes',
           'qrId',
@@ -170,6 +192,7 @@ service cloud.firestore {
         && data.itemId == itemId
         && isValidString(data.serial, 1, 200)
         && data.status in ['available', 'borrowed', 'maintenance', 'lost']
+        && isValidOptionalString(data, 'borrowedByUid', 0, 128)
         && isValidString(data.qrId, 1, 128)
         && isValidOptionalString(data, 'location', 0, 200)
         && isValidOptionalString(data, 'notes', 0, 1000)
@@ -213,7 +236,14 @@ service cloud.firestore {
           'phone',
           'department'
         ])
+        && hasRequiredFields(data.userId, ['email'])
+        && isValidOptionalString(data.userId, '_id', 1, 128)
+        && isValidOptionalString(data.userId, 'firebaseUid', 1, 128)
         && isValidString(data.userId.email, 1, 254)
+        && isValidOptionalString(data.userId, 'displayName', 0, 120)
+        && (!('role' in data.userId) || data.userId.role in ['user', 'admin'])
+        && isValidOptionalString(data.userId, 'phone', 0, 40)
+        && isValidOptionalString(data.userId, 'department', 0, 120)
         && isValidString(data.firebaseUid, 1, 128)
         && data.items is list
         && data.items.size() > 0
@@ -227,6 +257,13 @@ service cloud.firestore {
           'serialNumber',
           'condition'
         ])
+        && hasRequiredFields(data.items[0], ['itemId', 'itemName', 'quantity'])
+        && isValidOptionalString(data.items[0], '_id', 0, 128)
+        && isValidString(data.items[0].itemId, 1, 128)
+        && isValidString(data.items[0].itemName, 1, 200)
+        && data.items[0].quantity is int && data.items[0].quantity >= 1 && data.items[0].quantity <= 100
+        && isValidOptionalString(data.items[0], 'serialNumber', 0, 200)
+        && isValidOptionalString(data.items[0], 'condition', 0, 64)
         && isValidString(data.borrowDate, 1, 64)
         && isValidString(data.expectedReturnDate, 1, 64)
         && isValidOptionalString(data, 'actualReturnDate', 1, 64)
@@ -235,6 +272,9 @@ service cloud.firestore {
         && (!('approvedBy' in data) || (
           data.approvedBy is map
           && hasOnlyAllowedFields(data.approvedBy, ['_id', 'displayName', 'email'])
+          && isValidOptionalString(data.approvedBy, '_id', 1, 128)
+          && isValidOptionalString(data.approvedBy, 'displayName', 0, 120)
+          && isValidOptionalString(data.approvedBy, 'email', 1, 254)
         ))
         && isValidOptionalString(data, 'approvedAt', 1, 64)
         && isValidOptionalString(data, 'notes', 0, 1000)
@@ -292,9 +332,18 @@ service cloud.firestore {
       allow update: if isValidUnit(request.resource.data, itemId)
         && (isAdmin()
           || (signedIn()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-            && ((resource.data.status == 'available' && request.resource.data.status == 'borrowed')
-              || (resource.data.status == 'borrowed' && request.resource.data.status in ['available', 'maintenance']))));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'borrowedByUid', 'updatedAt'])
+            && ((resource.data.status == 'available'
+                && request.resource.data.status == 'borrowed'
+                && 'borrowedByUid' in request.resource.data
+                && request.resource.data.borrowedByUid == request.auth.uid)
+              || (resource.data.status == 'borrowed'
+                && request.resource.data.status in ['available', 'maintenance']
+                && (!('borrowedByUid' in resource.data)
+                  || resource.data.borrowedByUid == ''
+                  || resource.data.borrowedByUid == request.auth.uid)
+                && (!('borrowedByUid' in request.resource.data)
+                  || request.resource.data.borrowedByUid == '')))));
       allow delete: if isAdmin();
     }
 
@@ -304,7 +353,17 @@ service cloud.firestore {
         && request.resource.data.firebaseUid == request.auth.uid
         && request.resource.data.status in ['pending', 'borrowed']
         && request.resource.data.userId is map
+        && 'firebaseUid' in request.resource.data.userId
+        && request.resource.data.userId.firebaseUid == request.auth.uid
+        && '_id' in request.resource.data.userId
+        && request.resource.data.userId._id == request.auth.uid
+        && 'email' in request.resource.data.userId
         && request.resource.data.userId.email == request.auth.token.email
+        && (isAdmin()
+          || ('role' in request.resource.data.userId && request.resource.data.userId.role == 'user'))
+        && !('approvedBy' in request.resource.data)
+        && !('approvedAt' in request.resource.data)
+        && !('actualReturnDate' in request.resource.data)
         && request.resource.data.items is list
         && request.resource.data.items.size() > 0
         && isValidBorrowing(request.resource.data);
@@ -322,6 +381,8 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create: if signedIn()
         && request.resource.data.performedBy == request.auth.token.email
+        && (isAdmin()
+          || request.resource.data.action in ['LOGIN', 'SUBMIT_BORROW', 'AUTO_BORROW', 'AUTO_RETURN', 'RETURN_DAMAGED'])
         && isValidAuditLog(request.resource.data);
       allow update, delete: if false;
     }
