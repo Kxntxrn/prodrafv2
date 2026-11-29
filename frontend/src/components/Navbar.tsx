@@ -35,7 +35,7 @@ export function Navbar({ user, photoURL, onNavigate, onLogout }: NavbarProps) {
             </svg>
           </div>
           <div>
-            RED<span className="nav-brand-highlight">EST</span>
+            QR<span className="nav-brand-highlight">diwa</span>
           </div>
         </div>
 

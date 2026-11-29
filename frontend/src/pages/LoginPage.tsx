@@ -8,8 +8,8 @@ export function LoginPage({ loading, onGoogleLogin }: LoginPageProps) {
     <div className="login-screen">
       <div className="login-card">
         <div className="login-icon">🫁</div>
-        <h2 className="login-title">ระบบยืม-คืนพัสดุ</h2>
-        <p className="login-subtitle">กรุณาเลือกรูปแบบเพื่อเข้าสู่ระบบการยืม-คืน</p>
+        <h2 className="login-title">QRdiwa</h2>
+        <p className="login-subtitle">ระบบยืม-คืนพัสดุอุปกรณ์ กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
 
         <div className="firebase-login-section">
           <button className="login-action-btn" onClick={onGoogleLogin} disabled={loading}>
