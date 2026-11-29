@@ -3,10 +3,11 @@ import type { Item } from '../lib/db';
 
 interface InventoryPageProps {
   items: Item[];
+  userName?: string;
   onSelectItem: (itemId: string) => void;
 }
 
-export function InventoryPage({ items, onSelectItem }: InventoryPageProps) {
+export function InventoryPage({ items, userName, onSelectItem }: InventoryPageProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
   const filteredItems = items.filter(
@@ -15,23 +16,85 @@ export function InventoryPage({ items, onSelectItem }: InventoryPageProps) {
       (item.description && item.description.toLowerCase().includes(searchTerm.toLowerCase())),
   );
 
+  const readyItems = items.filter((item) => item.availableQuantity > 0).length;
+  const totalAvailableUnits = items.reduce((sum, item) => sum + item.availableQuantity, 0);
+
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">รายการอุปกรณ์/สินค้า</h1>
-          <p className="page-subtitle">
-            แสดงพัสดุอุปกรณ์ทั้งหมดที่มีในระบบ รวมถึง &quot;เอสแดง&quot; 2 ตัว
-          </p>
+          <h1 className="page-title">{userName ? `สวัสดี, ${userName}` : 'รายการอุปกรณ์'}</h1>
+          <p className="page-subtitle">เลือกดูและส่งคำขอยืมพัสดุอุปกรณ์ที่มีในระบบ</p>
         </div>
         <div className="search-filter-bar">
           <input
             type="text"
             className="search-input"
-            placeholder="🔍 ค้นหาสินค้าตามชื่อหรือรายละเอียด..."
+            placeholder="ค้นหาอุปกรณ์ตามชื่อหรือรายละเอียด..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
+        </div>
+      </div>
+
+      <div className="kpi-grid">
+        <div className="kpi-card mint">
+          <div className="kpi-icon" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
+              <path d="M3.3 7L12 12l8.7-5M12 22V12" />
+            </svg>
+          </div>
+          <div>
+            <div className="kpi-value">{items.length}</div>
+            <div className="kpi-label">รายการอุปกรณ์ทั้งหมด</div>
+          </div>
+        </div>
+
+        <div className="kpi-card sage">
+          <div className="kpi-icon" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M20 6L9 17l-5-5" />
+            </svg>
+          </div>
+          <div>
+            <div className="kpi-value">{readyItems}</div>
+            <div className="kpi-label">รายการที่พร้อมให้ยืม</div>
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-icon" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M8 12h8M12 8v8" />
+            </svg>
+          </div>
+          <div>
+            <div className="kpi-value">{totalAvailableUnits}</div>
+            <div className="kpi-label">จำนวนชิ้นคงเหลือรวม</div>
+          </div>
         </div>
       </div>
 
@@ -54,7 +117,7 @@ export function InventoryPage({ items, onSelectItem }: InventoryPageProps) {
                       : 'status-badge unavailable'
                   }
                 >
-                  {item.availableQuantity > 0 ? '🟢 ว่าง' : '🔴 หมด'}
+                  {item.availableQuantity > 0 ? 'ว่าง' : 'หมด'}
                 </span>
               </div>
               <h3 className="item-card-title">{item.name}</h3>

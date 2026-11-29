@@ -20,7 +20,7 @@ import {
   type Item,
 } from './lib/db';
 import { ItemModal } from './components/ItemModal';
-import { Navbar } from './components/Navbar';
+import { Navbar, SidebarNav } from './components/Navbar';
 import { AdminPage } from './pages/AdminPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { ItemDetailPage } from './pages/ItemDetailPage';
@@ -311,63 +311,77 @@ function App() {
       )}
 
       {user && (
-        <Navbar user={user} currentPage={route.page} onNavigate={goTo} onLogout={handleLogout} />
+        <Navbar
+          user={user}
+          photoURL={auth.currentUser?.photoURL ?? undefined}
+          onNavigate={goTo}
+          onLogout={handleLogout}
+        />
       )}
 
-      <main className="main-content">
-        {loading && (
-          <div
-            style={{ textAlign: 'center', padding: '12px', color: 'var(--color-primary-light)' }}
-          >
-            กำลังโหลดข้อมูล...
-          </div>
-        )}
+      <div className="app-body">
+        {user && <SidebarNav user={user} currentPage={route.page} onNavigate={goTo} />}
 
-        {route.page === 'login' && (
-          <LoginPage loading={loading} onGoogleLogin={handleGoogleLogin} />
-        )}
+        <main className="main-content">
+          {loading && (
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '12px',
+                color: 'var(--color-primary)',
+              }}
+            >
+              กำลังโหลดข้อมูล...
+            </div>
+          )}
 
-        {route.page === 'inventory' && user && (
-          <InventoryPage
-            items={items}
-            onSelectItem={(itemId) => goTo({ page: 'item-detail', itemId })}
-          />
-        )}
+          {route.page === 'login' && (
+            <LoginPage loading={loading} onGoogleLogin={handleGoogleLogin} />
+          )}
 
-        {route.page === 'item-detail' && user && currentItem && (
-          <ItemDetailPage
-            key={currentItem._id}
-            item={currentItem}
-            loading={loading}
-            onBack={() => goTo({ page: 'inventory' })}
-            onSubmitBorrow={handleBorrowSubmit}
-            onWarning={(msg) => showToast(msg, 'warning')}
-          />
-        )}
+          {route.page === 'inventory' && user && (
+            <InventoryPage
+              items={items}
+              userName={user.displayName}
+              onSelectItem={(itemId) => goTo({ page: 'item-detail', itemId })}
+            />
+          )}
 
-        {route.page === 'my-borrowings' && user && <MyBorrowingsPage borrowings={myBorrowings} />}
+          {route.page === 'item-detail' && user && currentItem && (
+            <ItemDetailPage
+              key={currentItem._id}
+              item={currentItem}
+              loading={loading}
+              onBack={() => goTo({ page: 'inventory' })}
+              onSubmitBorrow={handleBorrowSubmit}
+              onWarning={(msg) => showToast(msg, 'warning')}
+            />
+          )}
 
-        {route.page === 'admin' && user?.role === 'admin' && (
-          <AdminPage
-            allBorrowings={allBorrowings}
-            items={items}
-            auditLogs={auditLogs}
-            actorEmail={user.email}
-            onUpdateBorrowStatus={handleUpdateBorrowStatus}
-            onAddItem={() => {
-              setEditingItem(null);
-              setShowItemModal(true);
-            }}
-            onEditItem={(item) => {
-              setEditingItem(item);
-              setShowItemModal(true);
-            }}
-            onDeleteItem={handleDeleteItem}
-            onRefresh={fetchAdminData}
-            onToast={showToast}
-          />
-        )}
-      </main>
+          {route.page === 'my-borrowings' && user && <MyBorrowingsPage borrowings={myBorrowings} />}
+
+          {route.page === 'admin' && user?.role === 'admin' && (
+            <AdminPage
+              allBorrowings={allBorrowings}
+              items={items}
+              auditLogs={auditLogs}
+              actorEmail={user.email}
+              onUpdateBorrowStatus={handleUpdateBorrowStatus}
+              onAddItem={() => {
+                setEditingItem(null);
+                setShowItemModal(true);
+              }}
+              onEditItem={(item) => {
+                setEditingItem(item);
+                setShowItemModal(true);
+              }}
+              onDeleteItem={handleDeleteItem}
+              onRefresh={fetchAdminData}
+              onToast={showToast}
+            />
+          )}
+        </main>
+      </div>
 
       {showItemModal && (
         <ItemModal

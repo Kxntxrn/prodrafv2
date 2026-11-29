@@ -3,49 +3,50 @@
 :root {
   --font-sans: 'Plus Jakarta Sans', 'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif;
 
-  /* Warm Japanese Paper & Sumi Ink Monochrome */
-  --bg-base: #f7f5f0;
+  /* White & Soft Pastel Green Palette */
+  --bg-base: #f6faf7;
   --bg-surface: #ffffff;
-  --bg-surface-hover: #f1eee8;
-  --bg-subtle: #efece5;
+  --bg-surface-hover: #eef6f1;
+  --bg-subtle: #edf6f0;
   --bg-card: #ffffff;
 
-  --color-primary: #1c1b19;
-  --color-primary-light: #3a3834;
-  --color-primary-dark: #11100e;
-  --color-primary-glow: rgba(28, 27, 25, 0.08);
+  --color-primary: #2d7a56;
+  --color-primary-light: #3d946b;
+  --color-primary-dark: #215e41;
+  --color-primary-soft: #e3f4ea;
+  --color-primary-glow: rgba(45, 122, 86, 0.14);
 
-  --color-secondary: #57534e;
-  --color-secondary-light: #78716c;
+  --color-secondary: #5e7c6d;
+  --color-secondary-light: #7c9a8b;
 
-  --color-text-primary: #1c1b19;
-  --color-text-secondary: #68645e;
-  --color-text-muted: #9a958d;
+  --color-text-primary: #1a2420;
+  --color-text-secondary: #62726a;
+  --color-text-muted: #93a29b;
 
-  /* Color reserved strictly for status signals (natural pigment tones) */
-  --color-success: #1f6e4a;
-  --color-success-bg: #e8f4ed;
-  --color-warning: #9a5b13;
-  --color-warning-bg: #fcf2e3;
-  --color-danger: #a62c2b;
-  --color-danger-bg: #fbeceb;
-  --color-info: #25537a;
-  --color-info-bg: #eaf2f8;
+  /* Soft Pastel Status Pigments */
+  --color-success: #1e6f49;
+  --color-success-bg: #e3f5eb;
+  --color-warning: #9a6012;
+  --color-warning-bg: #fef5e6;
+  --color-danger: #b53838;
+  --color-danger-bg: #fdecec;
+  --color-info: #245b84;
+  --color-info-bg: #e9f3fa;
 
-  --border-color: #e5e1d8;
-  --border-strong: #d5cfc4;
-  --border-focus: #1c1b19;
+  --border-color: #e3ede7;
+  --border-strong: #cddcd3;
+  --border-focus: #2d7a56;
 
   --transition-fast: 0.15s ease;
   --transition-normal: 0.22s cubic-bezier(0.25, 0.1, 0.25, 1);
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
 
-  --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.04);
-  --shadow-md: 0 4px 12px rgba(28, 27, 25, 0.06);
-  --shadow-lg: 0 12px 32px rgba(28, 27, 25, 0.08);
+  --shadow-sm: 0 1px 3px rgba(26, 36, 32, 0.04);
+  --shadow-md: 0 6px 18px rgba(26, 36, 32, 0.06);
+  --shadow-lg: 0 16px 36px rgba(26, 36, 32, 0.09);
 }
 
 * {
