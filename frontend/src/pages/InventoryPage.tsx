@@ -8,158 +8,162 @@ interface InventoryPageProps {
   onSelectItem: (itemId: string) => void;
 }
 
+const PAGE_SIZE = 24;
+
 export function InventoryPage({ items, userName, onSelectItem }: InventoryPageProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const categories = Array.from(new Set(items.map((item) => item.category)));
 
   const filteredItems = items.filter((item) => {
-    const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
-    const matchesSearch =
-      item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (item.description && item.description.toLowerCase().includes(searchTerm.toLowerCase()));
-    return matchesCategory && matchesSearch;
+    if (onlyAvailable && item.availableQuantity <= 0) return false;
+    if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return true;
+    return (
+      item.name.toLowerCase().includes(term) ||
+      (item.description && item.description.toLowerCase().includes(term)) ||
+      (item.location && item.location.toLowerCase().includes(term))
+    );
   });
+
+  const visibleItems = filteredItems.slice(0, visibleCount);
+  const hasMore = visibleItems.length < filteredItems.length;
 
   const readyItems = items.filter((item) => item.availableQuantity > 0).length;
   const totalAvailableUnits = items.reduce((sum, item) => sum + item.availableQuantity, 0);
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header" style={{ marginBottom: '16px' }}>
         <div>
           <h1 className="page-title">{userName ? `สวัสดี, ${userName}` : 'รายการอุปกรณ์'}</h1>
-          <p className="page-subtitle">เลือกดูและส่งคำขอยืมพัสดุอุปกรณ์ที่มีในระบบ</p>
+          <p className="page-subtitle">เลือกดูและยืมพัสดุอุปกรณ์ที่มีในระบบ</p>
         </div>
         <div className="search-filter-bar">
           <input
             type="text"
             className="search-input"
-            placeholder="ค้นหาอุปกรณ์ตามชื่อหรือรายละเอียด..."
+            placeholder="ค้นหาชื่อ รายละเอียด หรือสถานที่..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setVisibleCount(PAGE_SIZE);
+            }}
           />
         </div>
       </div>
 
-      <div className="kpi-grid">
-        <div className="kpi-card mint">
-          <div className="kpi-icon" aria-hidden="true">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
-              <path d="M3.3 7L12 12l8.7-5M12 22V12" />
-            </svg>
-          </div>
-          <div>
-            <div className="kpi-value">{items.length}</div>
-            <div className="kpi-label">รายการอุปกรณ์ทั้งหมด</div>
-          </div>
+      {/* Compact single-row stats bar (stays horizontal even on mobile) */}
+      <div className="stats-bar" aria-label="สรุปคลังอุปกรณ์">
+        <div className="stats-bar-item">
+          <span className="stats-bar-value">{items.length}</span>
+          <span className="stats-bar-label">รายการทั้งหมด</span>
         </div>
-
-        <div className="kpi-card sage">
-          <div className="kpi-icon" aria-hidden="true">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M20 6L9 17l-5-5" />
-            </svg>
-          </div>
-          <div>
-            <div className="kpi-value">{readyItems}</div>
-            <div className="kpi-label">รายการที่พร้อมให้ยืม</div>
-          </div>
+        <div className="stats-bar-item">
+          <span className="stats-bar-value accent">{readyItems}</span>
+          <span className="stats-bar-label">พร้อมให้ยืม</span>
         </div>
-
-        <div className="kpi-card">
-          <div className="kpi-icon" aria-hidden="true">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M8 12h8M12 8v8" />
-            </svg>
-          </div>
-          <div>
-            <div className="kpi-value">{totalAvailableUnits}</div>
-            <div className="kpi-label">จำนวนชิ้นคงเหลือรวม</div>
-          </div>
+        <div className="stats-bar-item">
+          <span className="stats-bar-value">{totalAvailableUnits}</span>
+          <span className="stats-bar-label">ชิ้นคงเหลือ</span>
         </div>
       </div>
 
-      {categories.length > 1 && (
-        <div className="filter-chips" role="group" aria-label="กรองตามหมวดหมู่">
-          <button
-            type="button"
-            className={`filter-chip ${selectedCategory === 'all' ? 'active' : ''}`}
-            onClick={() => setSelectedCategory('all')}
-          >
-            ทั้งหมด ({items.length})
-          </button>
-          {categories.map((cat) => (
+      <div className="filter-chips" role="group" aria-label="ตัวกรองอุปกรณ์">
+        <button
+          type="button"
+          className={`filter-chip ${onlyAvailable ? 'active' : ''}`}
+          onClick={() => {
+            setOnlyAvailable((v) => !v);
+            setVisibleCount(PAGE_SIZE);
+          }}
+        >
+          พร้อมยืมเท่านั้น ({readyItems})
+        </button>
+        {categories.length > 1 && (
+          <>
             <button
-              key={cat}
               type="button"
-              className={`filter-chip ${selectedCategory === cat ? 'active' : ''}`}
-              onClick={() => setSelectedCategory(cat)}
+              className={`filter-chip ${selectedCategory === 'all' ? 'active' : ''}`}
+              onClick={() => {
+                setSelectedCategory('all');
+                setVisibleCount(PAGE_SIZE);
+              }}
             >
-              {getCategoryLabel(cat)} ({items.filter((i) => i.category === cat).length})
+              ทุกหมวด ({items.length})
             </button>
-          ))}
-        </div>
-      )}
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`filter-chip ${selectedCategory === cat ? 'active' : ''}`}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setVisibleCount(PAGE_SIZE);
+                }}
+              >
+                {getCategoryLabel(cat)} ({items.filter((i) => i.category === cat).length})
+              </button>
+            ))}
+          </>
+        )}
+      </div>
 
       {filteredItems.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">📦</div>
           <h3>ไม่พบพัสดุที่ค้นหา</h3>
-          <p>ลองใช้คำค้นหาอื่นๆ หรือเปลี่ยนหมวดหมู่ที่เลือก</p>
+          <p>ลองเปลี่ยนคำค้นหาหรือยกเลิกตัวกรอง</p>
         </div>
       ) : (
-        <div className="item-grid">
-          {filteredItems.map((item) => (
-            <div key={item._id} className="item-card" onClick={() => onSelectItem(item._id)}>
-              <div className="item-card-header">
-                <span className="item-category-badge">{getCategoryLabel(item.category)}</span>
-                <span
-                  className={
-                    item.availableQuantity > 0
-                      ? 'status-badge available'
-                      : 'status-badge unavailable'
-                  }
-                >
-                  {item.availableQuantity > 0 ? 'ว่าง' : 'หมด'}
-                </span>
-              </div>
-              <h3 className="item-card-title">{item.name}</h3>
-              <p className="item-card-desc">{item.description || 'ไม่มีคำอธิบายสำหรับสินค้านี้'}</p>
-              <div className="item-card-footer">
-                <div className="item-qty">
-                  <span>คงเหลือ: </span>
-                  {item.availableQuantity} / {item.totalQuantity} {item.unit}
+        <>
+          <div className="item-grid">
+            {visibleItems.map((item) => (
+              <div key={item._id} className="item-card" onClick={() => onSelectItem(item._id)}>
+                <div className="item-card-header">
+                  <span className="item-category-badge">{getCategoryLabel(item.category)}</span>
+                  <span
+                    className={
+                      item.availableQuantity > 0
+                        ? 'status-badge available'
+                        : 'status-badge unavailable'
+                    }
+                  >
+                    {item.availableQuantity > 0 ? 'ว่าง' : 'หมด'}
+                  </span>
                 </div>
-                <span className="item-card-action">รายละเอียด →</span>
+                <h3 className="item-card-title">{item.name}</h3>
+                <p className="item-card-desc">
+                  {item.description || 'ไม่มีคำอธิบายสำหรับสินค้านี้'}
+                </p>
+                <div className="item-card-footer">
+                  <div className="item-qty">
+                    <span>คงเหลือ: </span>
+                    {item.availableQuantity} / {item.totalQuantity} {item.unit}
+                  </div>
+                  <span className="item-card-action">รายละเอียด →</span>
+                </div>
               </div>
+            ))}
+          </div>
+
+          {hasMore && (
+            <div style={{ textAlign: 'center', marginTop: '20px' }}>
+              <button
+                type="button"
+                className="btn-sm btn-edit"
+                style={{ padding: '10px 24px', fontSize: '14px' }}
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+              >
+                แสดงเพิ่มเติม ({visibleItems.length} / {filteredItems.length})
+              </button>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
