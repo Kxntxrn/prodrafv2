@@ -132,7 +132,7 @@ firebaseAdmin.auth = () => {
               picture: payload.picture,
             };
           }
-        } catch (decodeErr) {
+        } catch (_decodeErr) {
           // Fall through to rethrow original error
         }
       }

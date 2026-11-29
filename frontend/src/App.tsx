@@ -45,6 +45,11 @@ function App() {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
 
   const [loading, setLoading] = useState(false);
+  const [actionPopup, setActionPopup] = useState<{
+    phase: 'loading' | 'success';
+    message: string;
+  } | null>(null);
+  const popupTimerRef = useRef<number | null>(null);
   const [toast, setToast] = useState<{
     message: string;
     type: 'success' | 'error' | 'warning';
@@ -59,6 +64,34 @@ function App() {
       setTimeout(() => setToast(null), 3500);
     },
     [],
+  );
+
+  const runWithPopup = useCallback(
+    async (
+      loadingMessage: string,
+      successMessage: string | ((result: string | void) => string),
+      task: () => Promise<string | void>,
+      fallbackError: string,
+    ): Promise<boolean> => {
+      if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+      setLoading(true);
+      setActionPopup({ phase: 'loading', message: loadingMessage });
+      try {
+        const res = await task();
+        const doneMsg = typeof successMessage === 'function' ? successMessage(res) : successMessage;
+        setActionPopup({ phase: 'success', message: doneMsg });
+        popupTimerRef.current = window.setTimeout(() => setActionPopup(null), 950);
+        return true;
+      } catch (err) {
+        console.error(err);
+        setActionPopup(null);
+        showToast(err instanceof Error ? err.message : fallbackError, 'error');
+        return false;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [showToast],
   );
 
   const goTo = useCallback((nextRoute: AppRoute) => {
@@ -113,20 +146,19 @@ function App() {
 
   const fetchItems = useCallback(async () => {
     try {
-      setLoading(true);
       setItems(await listItems());
     } catch (err) {
       console.error(err);
       showToast(err instanceof Error ? err.message : 'ดึงข้อมูลสินค้าไม่สำเร็จ', 'error');
-    } finally {
-      setLoading(false);
     }
   }, [showToast]);
 
   const fetchItemDetail = useCallback(
     async (id: string) => {
+      setCurrentItem((prev) =>
+        prev?._id === id ? prev : (items.find((row) => row._id === id) ?? prev),
+      );
       try {
-        setLoading(true);
         setCurrentItem(await getItem(id));
       } catch (err) {
         console.error(err);
@@ -135,23 +167,18 @@ function App() {
           'error',
         );
         goTo({ page: 'inventory' });
-      } finally {
-        setLoading(false);
       }
     },
-    [goTo, showToast],
+    [goTo, items, showToast],
   );
 
   const fetchMyBorrowings = useCallback(
     async (firebaseUid: string) => {
       try {
-        setLoading(true);
         setMyBorrowings(await listMyBorrowings(firebaseUid));
       } catch (err) {
         console.error(err);
         showToast(err instanceof Error ? err.message : 'ดึงประวัติการยืมไม่สำเร็จ', 'error');
-      } finally {
-        setLoading(false);
       }
     },
     [showToast],
@@ -159,7 +186,6 @@ function App() {
 
   const fetchAdminData = useCallback(async () => {
     try {
-      setLoading(true);
       const [borrowings, inventory, logs] = await Promise.all([
         listAllBorrowings(),
         listItems(),
@@ -171,8 +197,6 @@ function App() {
     } catch (err) {
       console.error(err);
       showToast(err instanceof Error ? err.message : 'ดึงข้อมูลผู้ดูแลระบบไม่สำเร็จ', 'error');
-    } finally {
-      setLoading(false);
     }
   }, [showToast]);
 
@@ -236,43 +260,41 @@ function App() {
     unitId?: string;
   }) => {
     if (!user || !currentItem) return;
-    try {
-      setLoading(true);
-      await autoBorrowItem({
-        user,
-        item: currentItem,
-        quantity: input.quantity,
-        borrowDate: new Date().toISOString(),
-        expectedReturnDate: input.expectedReturnDate,
-        reason: input.reason,
-        unitId: input.unitId,
-      });
-      showToast('ยืมอุปกรณ์เรียบร้อยแล้ว (อนุมัติอัตโนมัติ)', 'success');
-      goTo({ page: 'my-borrowings' });
-    } catch (err) {
-      console.error(err);
-      showToast(err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการยืมอุปกรณ์', 'error');
-    } finally {
-      setLoading(false);
-    }
+    const ok = await runWithPopup(
+      'กำลังบันทึกการยืม...',
+      'ยืมอุปกรณ์เรียบร้อยแล้ว',
+      async () => {
+        await autoBorrowItem({
+          user,
+          item: currentItem,
+          quantity: input.quantity,
+          borrowDate: new Date().toISOString(),
+          expectedReturnDate: input.expectedReturnDate,
+          reason: input.reason,
+          unitId: input.unitId,
+        });
+      },
+      'เกิดข้อผิดพลาดในการยืมอุปกรณ์',
+    );
+    if (ok) goTo({ page: 'my-borrowings' });
   };
 
   const handleSelfReturn = async (borrowingId: string, unitId?: string) => {
     if (!user) return;
-    try {
-      setLoading(true);
-      await autoReturnBorrowing({ borrowingId, user, unitId });
-      showToast('คืนอุปกรณ์เรียบร้อยแล้ว', 'success');
-      if (route.page === 'item-detail') {
-        fetchItemDetail(route.itemId);
-      }
-      fetchMyBorrowings(user.firebaseUid);
-      fetchItems();
-    } catch (err) {
-      console.error(err);
-      showToast(err instanceof Error ? err.message : 'ไม่สามารถคืนอุปกรณ์ได้', 'error');
-    } finally {
-      setLoading(false);
+    const ok = await runWithPopup(
+      'กำลังบันทึกการคืน...',
+      'คืนอุปกรณ์เรียบร้อยแล้ว',
+      async () => {
+        await autoReturnBorrowing({ borrowingId, user, unitId });
+      },
+      'ไม่สามารถคืนอุปกรณ์ได้',
+    );
+    if (ok) {
+      void Promise.all([
+        route.page === 'item-detail' ? fetchItemDetail(route.itemId) : Promise.resolve(),
+        fetchMyBorrowings(user.firebaseUid),
+        fetchItems(),
+      ]);
     }
   };
 
@@ -282,17 +304,13 @@ function App() {
     notes?: string,
   ) => {
     if (!user) return;
-    try {
-      setLoading(true);
-      const message = await updateBorrowStatus({ id, status, notes, admin: user });
-      showToast(message, 'success');
-      fetchAdminData();
-    } catch (err) {
-      console.error(err);
-      showToast(err instanceof Error ? err.message : 'ไม่สามารถอัปเดตสถานะได้', 'error');
-    } finally {
-      setLoading(false);
-    }
+    const ok = await runWithPopup(
+      'กำลังอัปเดตสถานะ...',
+      (msg) => msg || 'อัปเดตสถานะเรียบร้อยแล้ว',
+      () => updateBorrowStatus({ id, status, notes, admin: user }),
+      'ไม่สามารถอัปเดตสถานะได้',
+    );
+    if (ok) void fetchAdminData();
   };
 
   const handleSaveItem = async (
@@ -300,17 +318,15 @@ function App() {
     editingId: string | null,
   ) => {
     if (!user) return;
-    try {
-      setLoading(true);
-      await saveItem(editingId, fields, user.email);
-      showToast(editingId ? 'อัปเดตข้อมูลสำเร็จ' : 'เพิ่มสินค้าสำเร็จ', 'success');
+    const ok = await runWithPopup(
+      editingId ? 'กำลังอัปเดตข้อมูล...' : 'กำลังเพิ่มอุปกรณ์และสร้าง QR...',
+      editingId ? 'อัปเดตข้อมูลเรียบร้อยแล้ว' : 'เพิ่มอุปกรณ์เรียบร้อยแล้ว',
+      () => saveItem(editingId, fields, user.email),
+      'ไม่สามารถบันทึกข้อมูลสินค้าได้',
+    );
+    if (ok) {
       setShowItemModal(false);
-      fetchAdminData();
-    } catch (err) {
-      console.error(err);
-      showToast(err instanceof Error ? err.message : 'ไม่สามารถบันทึกข้อมูลสินค้าได้', 'error');
-    } finally {
-      setLoading(false);
+      void fetchAdminData();
     }
   };
 
@@ -318,21 +334,41 @@ function App() {
     if (!user) return;
     if (!confirm('คุณต้องการลบสินค้านี้ใช่หรือไม่?')) return;
     const target = items.find((item) => item._id === id);
-    try {
-      setLoading(true);
-      await removeItem(id, target?.name || id, user.email);
-      showToast('ลบสินค้าเรียบร้อยแล้ว', 'success');
-      fetchAdminData();
-    } catch (err) {
-      console.error(err);
-      showToast(err instanceof Error ? err.message : 'ไม่สามารถลบสินค้าได้', 'error');
-    } finally {
-      setLoading(false);
-    }
+    const ok = await runWithPopup(
+      'กำลังลบอุปกรณ์...',
+      'ลบอุปกรณ์เรียบร้อยแล้ว',
+      () => removeItem(id, target?.name || id, user.email),
+      'ไม่สามารถลบสินค้าได้',
+    );
+    if (ok) void fetchAdminData();
   };
 
   return (
     <div className="app-container">
+      {actionPopup && (
+        <div className="action-popup-overlay" role="status" aria-live="polite">
+          <div className="action-popup-card">
+            <div className={`action-popup-circle ${actionPopup.phase}`}>
+              {actionPopup.phase === 'success' && (
+                <svg
+                  width="28"
+                  height="28"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 13l4 4L19 7" />
+                </svg>
+              )}
+            </div>
+            <div className="action-popup-msg">{actionPopup.message}</div>
+          </div>
+        </div>
+      )}
+
       {toast && (
         <div className={`notification-toast ${toast.type}`}>
           <span>
@@ -357,18 +393,6 @@ function App() {
         {user && <SidebarNav user={user} currentPage={route.page} onNavigate={goTo} />}
 
         <main className="main-content">
-          {loading && (
-            <div
-              style={{
-                textAlign: 'center',
-                padding: '12px',
-                color: 'var(--color-primary)',
-              }}
-            >
-              กำลังโหลดข้อมูล...
-            </div>
-          )}
-
           {route.page === 'login' && (
             <LoginPage loading={loading} onGoogleLogin={handleGoogleLogin} />
           )}

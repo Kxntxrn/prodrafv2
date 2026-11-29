@@ -953,6 +953,81 @@
   border-left-color: var(--color-warning);
 }
 
+/* Action Status Popup (Spinner -> Checkmark) */
+.action-popup-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26, 36, 32, 0.34);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 400;
+  padding: 16px;
+}
+
+.action-popup-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 28px 36px;
+  min-width: 240px;
+  max-width: 340px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  animation: modalReveal 0.16s ease-out;
+}
+
+.action-popup-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.action-popup-circle.loading {
+  border: 3.5px solid var(--color-primary-soft);
+  border-top-color: var(--color-primary);
+  animation: statusSpin 0.75s linear infinite;
+}
+
+.action-popup-circle.success {
+  background: var(--color-primary-soft);
+  border: 3px solid var(--color-primary);
+  color: var(--color-primary);
+  animation: statusPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.action-popup-msg {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+@keyframes statusSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes statusPop {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 /* Utilities */
 .grid-2 {
   display: grid;

@@ -4,11 +4,14 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  orderBy,
   query,
   runTransaction,
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type DocumentData,
 } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -215,31 +218,32 @@ export async function generateUnitsForItem(
   const safeCount = Math.min(Math.max(0, Math.floor(count)), 100);
   if (safeCount === 0) return 0;
   const prefix = itemName.trim().slice(0, 12) || 'UNIT';
-  await Promise.all(
-    Array.from({ length: safeCount }, (_, idx) => {
-      const unitRef = doc(collection(db, 'items', itemId, 'units'));
-      const serial = `${prefix}-${String(idx + 1).padStart(3, '0')}`;
-      return setDoc(unitRef, {
-        itemId,
-        serial,
-        status: 'available',
-        location,
-        notes: '',
-        qrId: unitRef.id,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      });
-    }),
-  );
+  const batch = writeBatch(db);
+  for (let idx = 0; idx < safeCount; idx += 1) {
+    const unitRef = doc(collection(db, 'items', itemId, 'units'));
+    batch.set(unitRef, {
+      itemId,
+      serial: `${prefix}-${String(idx + 1).padStart(3, '0')}`,
+      status: 'available',
+      location,
+      notes: '',
+      qrId: unitRef.id,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
+  await batch.commit();
   return safeCount;
 }
 
 export async function removeItem(id: string, name: string, actorEmail: string): Promise<void> {
   try {
     const unitsSnap = await getDocs(collection(db, 'items', id, 'units'));
-    await Promise.all(unitsSnap.docs.map((row) => deleteDoc(row.ref)));
-    await deleteDoc(doc(db, 'items', id));
-    await writeLog('DELETE_ITEM', `ลบสินค้า: ${name}`, actorEmail);
+    const batch = writeBatch(db);
+    unitsSnap.docs.forEach((row) => batch.delete(row.ref));
+    batch.delete(doc(db, 'items', id));
+    await batch.commit();
+    writeLog('DELETE_ITEM', `ลบสินค้า: ${name}`, actorEmail);
   } catch (error) {
     asAppError(error);
   }
@@ -461,8 +465,10 @@ export async function listAllBorrowings(): Promise<Borrowing[]> {
 
 export async function listLogs(): Promise<AuditLog[]> {
   try {
-    const snap = await getDocs(collection(db, 'auditLogs'));
-    return byNewest(snap.docs.map((row) => withId<AuditLog>(row.id, row.data())));
+    const snap = await getDocs(
+      query(collection(db, 'auditLogs'), orderBy('createdAt', 'desc'), limit(100)),
+    );
+    return snap.docs.map((row) => withId<AuditLog>(row.id, row.data()));
   } catch (error) {
     asAppError(error);
   }
@@ -852,12 +858,12 @@ export async function processUnitScanAction(input: {
   }
 }
 
-async function writeLog(action: string, details: string, performedBy: string) {
+function writeLog(action: string, details: string, performedBy: string) {
   const ref = doc(collection(db, 'auditLogs'));
-  await setDoc(ref, {
+  void setDoc(ref, {
     action,
     details,
     performedBy,
     createdAt: new Date().toISOString(),
-  });
+  }).catch((err) => console.error('writeLog failed:', err));
 }

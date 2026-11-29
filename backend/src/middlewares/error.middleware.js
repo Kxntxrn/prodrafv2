@@ -1,6 +1,6 @@
 const { errorResponse } = require('../utils/response.util');
 
-const errorMiddleware = (err, req, res, next) => {
+const errorMiddleware = (err, req, res, _next) => {
   console.error('Error Stack:', err.stack);
 
   let statusCode = err.statusCode || 500;
