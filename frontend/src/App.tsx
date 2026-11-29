@@ -12,7 +12,6 @@ import {
   listMyBorrowings,
   removeItem,
   saveItem,
-  seedItemsIfEmpty,
   syncUser,
   updateBorrowStatus,
   type AppUser as User,
@@ -83,9 +82,6 @@ function App() {
       }
       try {
         const profile = await syncUser(firebaseUser);
-        if (profile.role === 'admin') {
-          await seedItemsIfEmpty();
-        }
         setUser(profile);
         setRoute((current) => {
           if (pendingRouteRef.current) {
@@ -204,9 +200,6 @@ function App() {
       setLoading(true);
       const result = await signInWithPopup(auth, googleProvider);
       const profile = await syncUser(result.user, true);
-      if (profile.role === 'admin') {
-        await seedItemsIfEmpty();
-      }
       setUser(profile);
       showToast(`เข้าสู่ระบบสำเร็จในฐานะ ${profile.displayName}`, 'success');
       if (pendingRouteRef.current) {

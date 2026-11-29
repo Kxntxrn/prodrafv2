@@ -7,8 +7,24 @@ export function LoginPage({ loading, onGoogleLogin }: LoginPageProps) {
   return (
     <div className="login-screen">
       <div className="login-card">
-        <div className="login-icon">🫁</div>
-        <h2 className="login-title">QRdiwa</h2>
+        <div className="login-icon" aria-hidden="true">
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="var(--color-primary)"
+            strokeWidth="2.2"
+          >
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 19h2v2h-2zM19 14h2v2h-2z" />
+          </svg>
+        </div>
+        <h2 className="login-title">
+          QR<span className="nav-brand-highlight">diwa</span>
+        </h2>
         <p className="login-subtitle">ระบบยืม-คืนพัสดุอุปกรณ์ กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
 
         <div className="firebase-login-section">
