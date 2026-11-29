@@ -602,6 +602,131 @@ export async function getUnit(itemId: string, unitId: string): Promise<Unit | nu
   }
 }
 
+export async function processUnitScanAction(input: {
+  itemId: string;
+  unitId: string;
+  action: 'checkout' | 'return';
+  borrowingId?: string;
+  actorEmail: string;
+}): Promise<string> {
+  try {
+    let errorMessage = '';
+    let unitSerial = input.unitId;
+    const now = new Date().toISOString();
+
+    await runTransaction(db, async (tx) => {
+      errorMessage = '';
+      const unitRef = doc(db, 'items', input.itemId, 'units', input.unitId);
+      const itemRef = doc(db, 'items', input.itemId);
+      const borrowRef = input.borrowingId ? doc(db, 'borrowings', input.borrowingId) : null;
+
+      // Read all documents before any writes (Firestore transaction requirement).
+      const [unitSnap, itemSnap, borrowSnap] = await Promise.all([
+        tx.get(unitRef),
+        tx.get(itemRef),
+        borrowRef ? tx.get(borrowRef) : Promise.resolve(null),
+      ]);
+
+      if (!unitSnap.exists()) {
+        errorMessage = 'ไม่พบ Unit นี้ในระบบ';
+        return;
+      }
+
+      const unit = unitSnap.data() as Unit;
+      unitSerial = unit.serial || input.unitId;
+
+      if (input.action === 'checkout' && unit.status !== 'available') {
+        errorMessage = `Unit ${unitSerial} ไม่ได้อยู่ในสถานะว่าง`;
+        return;
+      }
+      if (input.action === 'return' && unit.status !== 'borrowed') {
+        errorMessage = `Unit ${unitSerial} ไม่ได้อยู่ในสถานะถูกยืม`;
+        return;
+      }
+
+      const itemData = itemSnap.exists() ? itemSnap.data() : null;
+      const available = Number(itemData?.availableQuantity ?? 0);
+      const total = Number(itemData?.totalQuantity ?? available);
+
+      if (borrowRef && borrowSnap) {
+        if (!borrowSnap.exists()) {
+          errorMessage = 'ไม่พบใบคำขอยืมที่เลือก';
+          return;
+        }
+        const borrowing = borrowSnap.data() as Borrowing;
+
+        if (input.action === 'checkout') {
+          if (borrowing.status !== 'approved') {
+            errorMessage = 'ใบคำขอยืมต้องอยู่ในสถานะอนุมัติแล้วก่อนส่งมอบ';
+            return;
+          }
+          // availableQuantity was already decremented when status moved pending -> approved.
+          const updatedItems = (borrowing.items || []).map((line) =>
+            line.itemId === input.itemId ? { ...line, serialNumber: unitSerial } : line,
+          );
+          tx.update(borrowRef, {
+            items: updatedItems,
+            status: 'borrowed',
+            updatedAt: now,
+          });
+          tx.update(unitRef, { status: 'borrowed', updatedAt: now });
+          return;
+        }
+
+        if (borrowing.status !== 'borrowed' && borrowing.status !== 'overdue') {
+          errorMessage = 'ใบคำขอยืมนี้ไม่ได้อยู่ในสถานะกำลังยืม';
+          return;
+        }
+        const matchedLine = (borrowing.items || []).find((line) => line.itemId === input.itemId);
+        const returnQty = Number(matchedLine?.quantity ?? 1);
+        if (itemSnap.exists()) {
+          tx.update(itemRef, {
+            availableQuantity:
+              total > 0 ? Math.min(total, available + returnQty) : available + returnQty,
+            updatedAt: now,
+          });
+        }
+        tx.update(borrowRef, {
+          status: 'returned',
+          actualReturnDate: now,
+          updatedAt: now,
+        });
+        tx.update(unitRef, { status: 'available', updatedAt: now });
+        return;
+      }
+
+      // Walk-in / standalone unit scan without a borrowing document.
+      if (itemSnap.exists()) {
+        const nextAvailable =
+          input.action === 'checkout'
+            ? Math.max(0, available - 1)
+            : total > 0
+              ? Math.min(total, available + 1)
+              : available + 1;
+        tx.update(itemRef, { availableQuantity: nextAvailable, updatedAt: now });
+      }
+      tx.update(unitRef, {
+        status: input.action === 'checkout' ? 'borrowed' : 'available',
+        updatedAt: now,
+      });
+    });
+
+    if (errorMessage) throw new AppError(errorMessage);
+    await writeLog(
+      input.action === 'checkout' ? 'QR_CHECKOUT' : 'QR_RETURN',
+      `${input.action === 'checkout' ? 'สแกน QR ส่งมอบ' : 'สแกน QR รับคืน'} Unit ${unitSerial}${
+        input.borrowingId ? ` (ใบยืม ${input.borrowingId})` : ''
+      }`,
+      input.actorEmail,
+    );
+    return input.action === 'checkout'
+      ? `บันทึกส่งมอบ ${unitSerial} เรียบร้อย`
+      : `บันทึกรับคืน ${unitSerial} เรียบร้อย`;
+  } catch (error) {
+    asAppError(error);
+  }
+}
+
 async function writeLog(action: string, details: string, performedBy: string) {
   const ref = doc(collection(db, 'auditLogs'));
   await setDoc(ref, {

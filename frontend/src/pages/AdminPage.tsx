@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { AuditLog, Borrowing, Item, Unit } from '../lib/db';
-import { getUnit, updateUnit } from '../lib/db';
+import { getUnit, processUnitScanAction } from '../lib/db';
 import { formatDate, getStatusClass, getStatusText } from '../utils/format';
 import { QRScanner, type QRScanResult } from '../components/QRScanner';
 import { UnitsModal } from '../components/UnitsModal';
@@ -18,6 +18,7 @@ interface AdminPageProps {
   onAddItem: () => void;
   onEditItem: (item: Item) => void;
   onDeleteItem: (id: string) => void;
+  onRefresh: () => void;
   onToast: (message: string, type: 'success' | 'error' | 'warning') => void;
 }
 
@@ -37,17 +38,44 @@ export function AdminPage({
   onAddItem,
   onEditItem,
   onDeleteItem,
+  onRefresh,
   onToast,
 }: AdminPageProps) {
   const [adminTab, setAdminTab] = useState<'requests' | 'inventory' | 'logs'>('requests');
   const [selectedItemForUnits, setSelectedItemForUnits] = useState<Item | null>(null);
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
+  const [selectedBorrowingId, setSelectedBorrowingId] = useState('');
   const [updatingScanUnit, setUpdatingScanUnit] = useState(false);
+
+  const getMatchingBorrowings = useCallback(
+    (itemId: string, unit: Unit | null) => {
+      if (!unit) return [];
+      const targetStatuses =
+        unit.status === 'available'
+          ? ['approved']
+          : unit.status === 'borrowed'
+            ? ['borrowed', 'overdue']
+            : [];
+      const matches = allBorrowings.filter(
+        (b) => targetStatuses.includes(b.status) && b.items.some((i) => i.itemId === itemId),
+      );
+      if (unit.status === 'borrowed') {
+        matches.sort((a, b) => {
+          const aExact = a.items.some((i) => i.serialNumber === unit.serial) ? 0 : 1;
+          const bExact = b.items.some((i) => i.serialNumber === unit.serial) ? 0 : 1;
+          return aExact - bExact;
+        });
+      }
+      return matches;
+    },
+    [allBorrowings],
+  );
 
   const handleScanResult = useCallback(
     async (result: QRScanResult) => {
       setShowQRScanner(false);
+      setSelectedBorrowingId('');
       const matchedItem = items.find((i) => i._id === result.itemId);
       setScanResult({
         raw: result,
@@ -57,38 +85,44 @@ export function AdminPage({
       });
       try {
         const unit = await getUnit(result.itemId, result.unitId);
+        const matches = getMatchingBorrowings(result.itemId, unit);
+        setSelectedBorrowingId(matches[0]?._id ?? '');
         setScanResult((prev) => (prev ? { ...prev, unit, loading: false } : null));
       } catch {
         setScanResult((prev) => (prev ? { ...prev, loading: false } : null));
       }
     },
-    [items],
+    [items, getMatchingBorrowings],
   );
 
-  // shortcut: toggles unit status only without linking to a borrowing record, upgrade when borrowings track unitId
-  const handleQuickUnitStatus = async (nextStatus: 'available' | 'borrowed') => {
+  const handleQuickUnitAction = async (action: 'checkout' | 'return') => {
     if (!scanResult?.unit) return;
     setUpdatingScanUnit(true);
     try {
-      await updateUnit(
-        scanResult.raw.itemId,
-        scanResult.unit._id,
-        { status: nextStatus },
+      const msg = await processUnitScanAction({
+        itemId: scanResult.raw.itemId,
+        unitId: scanResult.unit._id,
+        action,
+        borrowingId: selectedBorrowingId || undefined,
         actorEmail,
-      );
+      });
+      const nextStatus: Unit['status'] = action === 'checkout' ? 'borrowed' : 'available';
       setScanResult((prev) =>
         prev?.unit ? { ...prev, unit: { ...prev.unit, status: nextStatus } } : prev,
       );
-      onToast(
-        nextStatus === 'borrowed' ? 'บันทึกการรับของ (ถูกยืม) แล้ว' : 'บันทึกการคืนของ (ว่าง) แล้ว',
-        'success',
-      );
+      setSelectedBorrowingId('');
+      onToast(msg, 'success');
+      onRefresh();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'อัปเดตสถานะไม่สำเร็จ', 'error');
     } finally {
       setUpdatingScanUnit(false);
     }
   };
+
+  const scanMatchingBorrowings = scanResult
+    ? getMatchingBorrowings(scanResult.raw.itemId, scanResult.unit)
+    : [];
 
   const STATUS_LABEL: Record<Unit['status'], string> = {
     available: '🟢 ว่าง',
@@ -491,12 +525,31 @@ export function AdminPage({
                   </div>
                 </div>
 
+                {scanMatchingBorrowings.length > 0 && (
+                  <div className="form-group" style={{ marginBottom: '12px' }}>
+                    <label className="form-label">ผูกกับใบคำขอยืม</label>
+                    <select
+                      className="form-input"
+                      value={selectedBorrowingId}
+                      onChange={(e) => setSelectedBorrowingId(e.target.value)}
+                    >
+                      {scanMatchingBorrowings.map((b) => (
+                        <option key={b._id} value={b._id}>
+                          {typeof b.userId === 'object' ? b.userId.displayName : b.firebaseUid} (
+                          {b.status})
+                        </option>
+                      ))}
+                      <option value="">ไม่ผูกใบยืม (ปรับเฉพาะ Unit + สต็อก)</option>
+                    </select>
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   {scanResult.unit.status === 'available' && (
                     <button
                       className="btn-sm btn-approve"
                       disabled={updatingScanUnit}
-                      onClick={() => handleQuickUnitStatus('borrowed')}
+                      onClick={() => handleQuickUnitAction('checkout')}
                     >
                       📤 บันทึกรับของ
                     </button>
@@ -505,7 +558,7 @@ export function AdminPage({
                     <button
                       className="btn-sm btn-approve"
                       disabled={updatingScanUnit}
-                      onClick={() => handleQuickUnitStatus('available')}
+                      onClick={() => handleQuickUnitAction('return')}
                     >
                       📥 บันทึกคืนของ
                     </button>

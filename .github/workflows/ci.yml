@@ -37,3 +37,19 @@ jobs:
 
       - name: Build frontend
         run: npm --prefix frontend run build
+
+      - name: Check Firebase deploy secret
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: check-secret
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QRCODEBORROWDIWA }}
+        run: echo "configured=$([ -n "$FIREBASE_SA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Firebase Hosting
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.check-secret.outputs.configured == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QRCODEBORROWDIWA }}
+          channelId: live
+          projectId: qrcodeborrowdiwa

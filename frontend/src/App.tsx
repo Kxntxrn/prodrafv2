@@ -363,6 +363,7 @@ function App() {
               setShowItemModal(true);
             }}
             onDeleteItem={handleDeleteItem}
+            onRefresh={fetchAdminData}
             onToast={showToast}
           />
         )}
