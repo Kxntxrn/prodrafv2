@@ -155,9 +155,9 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
             style={{
               marginBottom: '20px',
               padding: '16px',
-              background: 'rgba(255,255,255,0.03)',
-              borderRadius: '8px',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--bg-subtle)',
+              borderRadius: '10px',
+              border: '1px solid var(--border-color)',
             }}
           >
             <div className="grid-2">
@@ -241,8 +241,8 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
               <div
                 key={unit._id}
                 style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-color)',
                   borderRadius: '10px',
                   padding: '12px 16px',
                 }}
@@ -257,7 +257,13 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, color: 'white', fontSize: '15px' }}>
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        color: 'var(--color-text-primary)',
+                        fontSize: '15px',
+                      }}
+                    >
                       {unit.serial}
                     </div>
                     {unit.location && (
@@ -315,7 +321,7 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
                     style={{
                       marginTop: '12px',
                       paddingTop: '12px',
-                      borderTop: '1px solid rgba(255,255,255,0.08)',
+                      borderTop: '1px solid var(--border-color)',
                       display: 'flex',
                       justifyContent: 'center',
                     }}

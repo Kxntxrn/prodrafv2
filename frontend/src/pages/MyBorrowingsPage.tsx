@@ -47,12 +47,15 @@ export function MyBorrowingsPage({ borrowings }: MyBorrowingsPageProps) {
                       fontSize: '13px',
                       marginTop: '6px',
                       padding: '6px 12px',
-                      background: 'rgba(255,255,255,0.03)',
-                      borderRadius: '4px',
+                      background: 'var(--bg-subtle)',
+                      borderRadius: '6px',
                       borderLeft: '2px solid var(--color-primary)',
                     }}
                   >
-                    💬 หมายเหตุแอดมิน: <span style={{ color: 'white' }}>{borrow.notes}</span>
+                    💬 หมายเหตุแอดมิน:{' '}
+                    <span style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
+                      {borrow.notes}
+                    </span>
                   </div>
                 )}
               </div>

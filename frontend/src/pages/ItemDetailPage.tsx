@@ -158,7 +158,8 @@ export function ItemDetailPage({
                       alignItems: 'center',
                       padding: '8px 12px',
                       borderRadius: '8px',
-                      background: 'rgba(255,255,255,0.03)',
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border-color)',
                       fontSize: '13px',
                     }}
                   >

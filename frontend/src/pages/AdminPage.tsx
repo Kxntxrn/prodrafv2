@@ -319,13 +319,13 @@ export function AdminPage({
                 {items.map((item) => (
                   <tr
                     key={item._id}
-                    style={item.name === 'เอสแดง' ? { background: 'rgba(139, 92, 246, 0.04)' } : {}}
+                    style={item.name === 'เอสแดง' ? { background: 'var(--bg-subtle)' } : {}}
                   >
                     <td>
                       <div
                         style={{
                           fontWeight: 600,
-                          color: 'white',
+                          color: 'var(--color-text-primary)',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '6px',
@@ -336,9 +336,9 @@ export function AdminPage({
                           <span
                             style={{
                               fontSize: '10px',
-                              background: 'red',
-                              color: 'white',
-                              padding: '2px 4px',
+                              background: 'var(--color-primary)',
+                              color: '#ffffff',
+                              padding: '2px 6px',
                               borderRadius: '4px',
                             }}
                           >
@@ -436,7 +436,10 @@ export function AdminPage({
                       <span className="log-details">{log.details}</span>
                     </div>
                     <span className="log-actor">
-                      ดำเนินการโดย: <span style={{ color: 'white' }}>{log.performedBy}</span>
+                      ดำเนินการโดย:{' '}
+                      <span style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>
+                        {log.performedBy}
+                      </span>
                     </span>
                   </div>
                   <span className="log-date">{formatDate(log.createdAt)}</span>
@@ -488,12 +491,19 @@ export function AdminPage({
                 <div
                   style={{
                     padding: '16px',
-                    background: 'rgba(255,255,255,0.03)',
-                    borderRadius: '8px',
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '10px',
                     marginBottom: '16px',
                   }}
                 >
-                  <div style={{ fontSize: '18px', fontWeight: 700, color: 'white' }}>
+                  <div
+                    style={{
+                      fontSize: '18px',
+                      fontWeight: 700,
+                      color: 'var(--color-text-primary)',
+                    }}
+                  >
                     {scanResult.unit.serial}
                   </div>
                   <div
