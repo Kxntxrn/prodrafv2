@@ -789,6 +789,86 @@ export async function getUnit(itemId: string, unitId: string): Promise<Unit | nu
   }
 }
 
+export async function listMaintenanceUnitsForItems(
+  items: Item[],
+): Promise<Array<Unit & { itemName: string }>> {
+  try {
+    // Only check items that have missing/unavailable stock to avoid scanning every item.
+    const candidates = items.filter((item) => item.availableQuantity < item.totalQuantity);
+    if (candidates.length === 0) return [];
+    const groups = await Promise.all(
+      candidates.map(async (item) => {
+        const snap = await getDocs(
+          query(collection(db, 'items', item._id, 'units'), where('status', '==', 'maintenance')),
+        );
+        return snap.docs.map((row) => ({
+          ...withId<Unit>(row.id, { ...row.data(), itemId: item._id }),
+          itemName: item.name,
+        }));
+      }),
+    );
+    return groups.flat();
+  } catch (error) {
+    asAppError(error);
+  }
+}
+
+export async function completeUnitMaintenance(
+  itemId: string,
+  unitId: string,
+  actorEmail: string,
+): Promise<string> {
+  try {
+    let errorMessage = '';
+    let unitSerial = unitId;
+    const now = new Date().toISOString();
+
+    await runTransaction(db, async (tx) => {
+      errorMessage = '';
+      const unitRef = doc(db, 'items', itemId, 'units', unitId);
+      const itemRef = doc(db, 'items', itemId);
+      const [unitSnap, itemSnap] = await Promise.all([tx.get(unitRef), tx.get(itemRef)]);
+
+      if (!unitSnap.exists()) {
+        errorMessage = 'ไม่พบ Unit นี้ในระบบ';
+        return;
+      }
+      const unit = unitSnap.data() as Unit;
+      unitSerial = unit.serial || unitId;
+      if (unit.status !== 'maintenance') {
+        errorMessage = `Unit ${unitSerial} ไม่ได้อยู่ในสถานะซ่อมบำรุง`;
+        return;
+      }
+
+      if (itemSnap.exists()) {
+        const itemData = itemSnap.data() as Item;
+        const available = Number(itemData.availableQuantity || 0);
+        const total = Number(itemData.totalQuantity || available);
+        tx.update(itemRef, {
+          availableQuantity: total > 0 ? Math.min(total, available + 1) : available + 1,
+          updatedAt: now,
+        });
+      }
+
+      tx.update(unitRef, {
+        status: 'available',
+        borrowedByUid: '',
+        updatedAt: now,
+      });
+    });
+
+    if (errorMessage) throw new AppError(errorMessage);
+    writeLog(
+      'COMPLETE_MAINTENANCE',
+      `ซ่อมบำรุงเสร็จและคืนเข้าสต็อก: Unit ${unitSerial}`,
+      actorEmail,
+    );
+    return `ซ่อม ${unitSerial} เสร็จและคืนเข้าสต็อกเรียบร้อย`;
+  } catch (error) {
+    asAppError(error);
+  }
+}
+
 export async function processUnitScanAction(input: {
   itemId: string;
   unitId: string;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, googleProvider, signInWithPopup, signOut } from './config/firebase';
@@ -20,17 +20,24 @@ import {
   type Borrowing,
   type Item,
 } from './lib/db';
-import { ItemModal } from './components/ItemModal';
 import { Navbar, SidebarNav, type AppNotification } from './components/Navbar';
-import { ProfileModal } from './components/ProfileModal';
-import { QRScanner } from './components/QRScanner';
-import { AdminPage } from './pages/AdminPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { ItemDetailPage } from './pages/ItemDetailPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBorrowingsPage } from './pages/MyBorrowingsPage';
 import { getOverdueDays } from './utils/format';
 import { navigateTo, parseHashRoute, type AppRoute } from './utils/router';
+
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const ItemModal = lazy(() =>
+  import('./components/ItemModal').then((m) => ({ default: m.ItemModal })),
+);
+const ProfileModal = lazy(() =>
+  import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal })),
+);
+const QRScanner = lazy(() =>
+  import('./components/QRScanner').then((m) => ({ default: m.QRScanner })),
+);
 
 function App() {
   const [route, setRoute] = useState<AppRoute>(() => parseHashRoute());
@@ -521,56 +528,76 @@ function App() {
           )}
 
           {route.page === 'admin' && user?.role === 'admin' && (
-            <AdminPage
-              allBorrowings={allBorrowings}
-              items={items}
-              auditLogs={auditLogs}
-              actorEmail={user.email}
-              onUpdateBorrowStatus={handleUpdateBorrowStatus}
-              onAddItem={() => {
-                setEditingItem(null);
-                setShowItemModal(true);
-              }}
-              onEditItem={(item) => {
-                setEditingItem(item);
-                setShowItemModal(true);
-              }}
-              onDeleteItem={handleDeleteItem}
-              onRefresh={fetchAdminData}
-              onToast={showToast}
-            />
+            <Suspense
+              fallback={
+                <div
+                  style={{
+                    padding: '32px',
+                    textAlign: 'center',
+                    color: 'var(--color-text-secondary)',
+                  }}
+                >
+                  กำลังเปิดแผงควบคุมแอดมิน...
+                </div>
+              }
+            >
+              <AdminPage
+                allBorrowings={allBorrowings}
+                items={items}
+                auditLogs={auditLogs}
+                actorEmail={user.email}
+                onUpdateBorrowStatus={handleUpdateBorrowStatus}
+                onAddItem={() => {
+                  setEditingItem(null);
+                  setShowItemModal(true);
+                }}
+                onEditItem={(item) => {
+                  setEditingItem(item);
+                  setShowItemModal(true);
+                }}
+                onDeleteItem={handleDeleteItem}
+                onRefresh={fetchAdminData}
+                onToast={showToast}
+              />
+            </Suspense>
           )}
         </main>
       </div>
 
       {showItemModal && (
-        <ItemModal
-          key={editingItem?._id ?? 'new'}
-          editingItem={editingItem}
-          loading={loading}
-          onClose={() => setShowItemModal(false)}
-          onSave={handleSaveItem}
-          onWarning={(msg) => showToast(msg, 'warning')}
-        />
+        <Suspense fallback={null}>
+          <ItemModal
+            key={editingItem?._id ?? 'new'}
+            editingItem={editingItem}
+            loading={loading}
+            onClose={() => setShowItemModal(false)}
+            onSave={handleSaveItem}
+            onWarning={(msg) => showToast(msg, 'warning')}
+          />
+        </Suspense>
       )}
 
       {showProfileModal && user && (
-        <ProfileModal
-          user={user}
-          loading={loading}
-          onClose={() => setShowProfileModal(false)}
-          onSave={handleSaveProfile}
-        />
+        <Suspense fallback={null}>
+          <ProfileModal
+            user={user}
+            loading={loading}
+            onClose={() => setShowProfileModal(false)}
+            onSave={handleSaveProfile}
+          />
+        </Suspense>
       )}
 
       {showGlobalScanner && (
-        <QRScanner
-          onClose={() => setShowGlobalScanner(false)}
-          onResult={(res) => {
-            setShowGlobalScanner(false);
-            goTo({ page: 'item-detail', itemId: res.itemId, unitId: res.unitId });
-          }}
-        />
+        <Suspense fallback={null}>
+          <QRScanner
+            onClose={() => setShowGlobalScanner(false)}
+            onResult={(res) => {
+              setShowGlobalScanner(false);
+              goTo({ page: 'item-detail', itemId: res.itemId, unitId: res.unitId });
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

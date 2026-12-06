@@ -1,6 +1,11 @@
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { AuditLog, Borrowing, Item, Unit } from '../lib/db';
-import { getUnit, processUnitScanAction } from '../lib/db';
+import {
+  completeUnitMaintenance,
+  getUnit,
+  listMaintenanceUnitsForItems,
+  processUnitScanAction,
+} from '../lib/db';
 import {
   downloadCsv,
   formatDate,
@@ -9,8 +14,14 @@ import {
   getStatusClass,
   getStatusText,
 } from '../utils/format';
-import { QRScanner, type QRScanResult } from '../components/QRScanner';
-import { UnitsModal } from '../components/UnitsModal';
+import type { QRScanResult } from '../components/QRScanner';
+
+const QRScanner = lazy(() =>
+  import('../components/QRScanner').then((m) => ({ default: m.QRScanner })),
+);
+const UnitsModal = lazy(() =>
+  import('../components/UnitsModal').then((m) => ({ default: m.UnitsModal })),
+);
 
 interface AdminPageProps {
   allBorrowings: Borrowing[];
@@ -59,6 +70,36 @@ export function AdminPage({
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
   const [selectedBorrowingId, setSelectedBorrowingId] = useState('');
   const [updatingScanUnit, setUpdatingScanUnit] = useState(false);
+  const [maintenanceUnits, setMaintenanceUnits] = useState<Array<Unit & { itemName: string }>>([]);
+  const [restoringUnitId, setRestoringUnitId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listMaintenanceUnitsForItems(items)
+      .then((rows) => {
+        if (active) setMaintenanceUnits(rows);
+      })
+      .catch(() => {
+        if (active) setMaintenanceUnits([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [items]);
+
+  const handleRestoreMaintenanceUnit = async (unit: Unit & { itemName: string }) => {
+    setRestoringUnitId(unit._id);
+    try {
+      const msg = await completeUnitMaintenance(unit.itemId, unit._id, actorEmail);
+      setMaintenanceUnits((prev) => prev.filter((u) => u._id !== unit._id));
+      onToast(msg, 'success');
+      onRefresh();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'อัปเดตสถานะซ่อมเสร็จไม่สำเร็จ', 'error');
+    } finally {
+      setRestoringUnitId(null);
+    }
+  };
 
   const getMatchingBorrowings = useCallback(
     (itemId: string, unit: Unit | null) => {
@@ -324,6 +365,35 @@ export function AdminPage({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {maintenanceUnits.length > 0 && (
+                <div className="overview-card">
+                  <div className="overview-card-header">
+                    <h3>รายการรอซ่อมบำรุง ({maintenanceUnits.length})</h3>
+                  </div>
+                  <div className="overview-list">
+                    {maintenanceUnits.map((u) => (
+                      <div key={u._id} className="overview-row">
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: '14px' }}>{u.serial}</div>
+                          <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+                            {u.itemName}
+                            {u.location ? ` · ${u.location}` : ''}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-sm btn-approve"
+                          disabled={restoringUnitId === u._id}
+                          onClick={() => handleRestoreMaintenanceUnit(u)}
+                        >
+                          ซ่อมเสร็จ / คืนสต็อก
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="overview-card">
                 <div className="overview-card-header">
                   <h3>อุปกรณ์ที่ถูกยืมบ่อยสุด</h3>
@@ -720,17 +790,22 @@ export function AdminPage({
 
       {/* ───────── UNITS MODAL ───────── */}
       {selectedItemForUnits && (
-        <UnitsModal
-          item={selectedItemForUnits}
-          actorEmail={actorEmail}
-          onClose={() => setSelectedItemForUnits(null)}
-          onToast={onToast}
-        />
+        <Suspense fallback={null}>
+          <UnitsModal
+            item={selectedItemForUnits}
+            actorEmail={actorEmail}
+            onClose={() => setSelectedItemForUnits(null)}
+            onToast={onToast}
+            onStockChanged={onRefresh}
+          />
+        </Suspense>
       )}
 
       {/* ───────── QR SCANNER ───────── */}
       {showQRScanner && (
-        <QRScanner onResult={handleScanResult} onClose={() => setShowQRScanner(false)} />
+        <Suspense fallback={null}>
+          <QRScanner onResult={handleScanResult} onClose={() => setShowQRScanner(false)} />
+        </Suspense>
       )}
 
       {/* ───────── SCAN RESULT CARD ───────── */}

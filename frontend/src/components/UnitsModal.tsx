@@ -5,6 +5,7 @@ import {
   addUnit,
   updateUnit,
   deleteUnit,
+  completeUnitMaintenance,
   encodeQrContent,
   generateUnitsForItem,
   type Item,
@@ -18,6 +19,7 @@ interface UnitsModalProps {
   actorEmail: string;
   onClose: () => void;
   onToast: (message: string, type: 'success' | 'error' | 'warning') => void;
+  onStockChanged?: () => void;
 }
 
 const STATUS_OPTIONS: { value: Unit['status']; label: string }[] = [
@@ -38,7 +40,13 @@ function StatusBadge({ status }: { status: Unit['status'] }) {
   return <span className={cls}>{opt?.label ?? status}</span>;
 }
 
-export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalProps) {
+export function UnitsModal({
+  item,
+  actorEmail,
+  onClose,
+  onToast,
+  onStockChanged,
+}: UnitsModalProps) {
   const [units, setUnits] = useState<Unit[]>([]);
   const [loading, setLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -135,6 +143,19 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
       fetchUnits();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'สร้าง Units อัตโนมัติไม่สำเร็จ', 'error');
+      setLoading(false);
+    }
+  };
+
+  const handleCompleteMaintenance = async (unit: Unit) => {
+    setLoading(true);
+    try {
+      const msg = await completeUnitMaintenance(item._id, unit._id, actorEmail);
+      onToast(msg, 'success');
+      fetchUnits();
+      onStockChanged?.();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'บันทึกซ่อมเสร็จไม่สำเร็จ', 'error');
       setLoading(false);
     }
   };
@@ -410,6 +431,16 @@ export function UnitsModal({ item, actorEmail, onClose, onToast }: UnitsModalPro
                     style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
                   >
                     <StatusBadge status={unit.status} />
+                    {unit.status === 'maintenance' && (
+                      <button
+                        type="button"
+                        className="btn-sm btn-approve"
+                        disabled={loading}
+                        onClick={() => handleCompleteMaintenance(unit)}
+                      >
+                        ซ่อมเสร็จ (+1 สต็อก)
+                      </button>
+                    )}
                     <select
                       className="form-input"
                       style={{ padding: '4px 8px', fontSize: '12px', width: 'auto' }}
