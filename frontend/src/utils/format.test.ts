@@ -5,6 +5,7 @@ import {
   getEffectiveBorrowStatus,
   getOverdueDays,
   getStatusText,
+  parseItemsCsv,
   sanitizeImageUrl,
 } from './format';
 
@@ -63,5 +64,31 @@ describe('formatters and escaping', () => {
     expect(sanitizeImageUrl('http://insecure.example.com/a.jpg')).toBe('');
     expect(sanitizeImageUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe('');
     expect(sanitizeImageUrl('data:text/html;base64,PHNjcmlwdD4=')).toBe('');
+  });
+
+  it('parses items CSV with BOM, Thai headers, quoted commas, and safe defaults', () => {
+    const csv =
+      '\uFEFFชื่อสินค้า,หมวดหมู่,จำนวน,หน่วยนับ,สถานที่,รายละเอียด\r\n' +
+      '"ไมโครโฟน, ไร้สาย",device,3,ชุด,ห้องโสต,"พร้อมถ่าน, 2 ก้อน"\r\n' +
+      'ไขควงชุด,unknown_cat,0,,ตู้ช่าง,\r\n' +
+      ',other,5,ชิ้น,,\r\n';
+    expect(parseItemsCsv(csv)).toEqual([
+      {
+        name: 'ไมโครโฟน, ไร้สาย',
+        category: 'device',
+        totalQuantity: 3,
+        unit: 'ชุด',
+        location: 'ห้องโสต',
+        description: 'พร้อมถ่าน, 2 ก้อน',
+      },
+      {
+        name: 'ไขควงชุด',
+        category: 'other',
+        totalQuantity: 1,
+        unit: 'ชิ้น',
+        location: 'ตู้ช่าง',
+        description: '',
+      },
+    ]);
   });
 });

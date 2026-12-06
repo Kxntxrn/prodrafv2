@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import type { AuditLog, Borrowing, Item, Unit } from '../lib/db';
 import {
   completeUnitMaintenance,
@@ -9,10 +9,13 @@ import {
 import {
   downloadCsv,
   formatDate,
+  getCategoryLabel,
   getEffectiveBorrowStatus,
   getOverdueDays,
   getStatusClass,
   getStatusText,
+  parseItemsCsv,
+  type CsvImportItemRow,
 } from '../utils/format';
 import type { QRScanResult } from '../components/QRScanner';
 
@@ -36,6 +39,7 @@ interface AdminPageProps {
   onAddItem: () => void;
   onEditItem: (item: Item) => void;
   onDeleteItem: (id: string) => void;
+  onImportCsv: (rows: CsvImportItemRow[]) => Promise<void>;
   onRefresh: () => void;
   onToast: (message: string, type: 'success' | 'error' | 'warning') => void;
 }
@@ -56,6 +60,7 @@ export function AdminPage({
   onAddItem,
   onEditItem,
   onDeleteItem,
+  onImportCsv,
   onRefresh,
   onToast,
 }: AdminPageProps) {
@@ -65,6 +70,8 @@ export function AdminPage({
   const [borrowFilter, setBorrowFilter] = useState<'all' | 'borrowed' | 'overdue' | 'returned'>(
     'all',
   );
+  const [inventorySearch, setInventorySearch] = useState('');
+  const [logSearch, setLogSearch] = useState('');
   const [selectedItemForUnits, setSelectedItemForUnits] = useState<Item | null>(null);
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
@@ -203,6 +210,111 @@ export function AdminPage({
     return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5);
   })();
 
+  // Last 7 days daily borrow counts for Doct-style SVG bar chart.
+  const last7DaysChart = (() => {
+    const days: Array<{ key: string; label: string; count: number }> = [];
+    const today = new Date();
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('th-TH', { weekday: 'short' });
+      days.push({ key, label, count: 0 });
+    }
+    const byKey = new Map(days.map((d) => [d.key, d]));
+    for (const b of allBorrowings) {
+      const d = new Date(b.createdAt || b.borrowDate);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const bucket = byKey.get(key);
+      if (bucket) bucket.count += 1;
+    }
+    const max = Math.max(1, ...days.map((d) => d.count));
+    return { days, max };
+  })();
+
+  // Stock distribution donut metrics (available vs borrowed vs maintenance).
+  const stockDistribution = (() => {
+    const totalPieces = items.reduce((sum, item) => sum + item.totalQuantity, 0);
+    const availablePieces = items.reduce((sum, item) => sum + item.availableQuantity, 0);
+    const maintenancePieces = maintenanceUnits.length;
+    const borrowedPieces = Math.max(0, totalPieces - availablePieces - maintenancePieces);
+    const denom = Math.max(1, totalPieces);
+    const radius = 44;
+    const circumference = 2 * Math.PI * radius;
+    const availLen = (availablePieces / denom) * circumference;
+    const borrowLen = (borrowedPieces / denom) * circumference;
+    const maintLen = (maintenancePieces / denom) * circumference;
+    const availPct = totalPieces > 0 ? Math.round((availablePieces / totalPieces) * 100) : 0;
+    return {
+      totalPieces,
+      availablePieces,
+      borrowedPieces,
+      maintenancePieces,
+      radius,
+      circumference,
+      availLen,
+      borrowLen,
+      maintLen,
+      availPct,
+    };
+  })();
+
+  const filteredInventory = items.filter((item) => {
+    const q = inventorySearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.name.toLowerCase().includes(q) ||
+      getCategoryLabel(item.category).toLowerCase().includes(q) ||
+      item.category.toLowerCase().includes(q) ||
+      (item.location && item.location.toLowerCase().includes(q)) ||
+      (item.description && item.description.toLowerCase().includes(q))
+    );
+  });
+
+  const filteredLogs = auditLogs.filter((log) => {
+    const q = logSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      log.action.toLowerCase().includes(q) ||
+      log.details.toLowerCase().includes(q) ||
+      log.performedBy.toLowerCase().includes(q)
+    );
+  });
+
+  const handleDownloadCsvTemplate = () => {
+    downloadCsv(
+      'qrdiwa-import-template.csv',
+      ['ชื่อสินค้า', 'หมวดหมู่', 'จำนวน', 'หน่วยนับ', 'สถานที่', 'รายละเอียด'],
+      [
+        ['ไมโครโฟนไร้สาย', 'device', '3', 'ชุด', 'ห้องโสตชั้น 2', 'พร้อมแบตเตอรี่สำรอง'],
+        ['ไขควงชุดซ่อม', 'tool', '5', 'ชุด', 'ตู้ช่างชั้น 1', 'หัวแฉกและหัวแบน'],
+      ],
+    );
+    onToast('ดาวน์โหลดไฟล์ตัวอย่าง CSV แล้ว', 'success');
+  };
+
+  const handleCsvFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rows = parseItemsCsv(text);
+      if (rows.length === 0) {
+        onToast('ไม่พบรายการอุปกรณ์ในไฟล์ CSV', 'warning');
+        return;
+      }
+      if (
+        !confirm(`พบอุปกรณ์ ${rows.length} รายการ ยืนยันนำเข้าและสร้าง QR Code อัตโนมัติหรือไม่?`)
+      ) {
+        return;
+      }
+      await onImportCsv(rows);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'อ่านไฟล์ CSV ไม่สำเร็จ', 'error');
+    }
+  };
+
   const filteredBorrowings = allBorrowings.filter((b) => {
     const eff = getEffectiveBorrowStatus(b);
     if (borrowFilter === 'all') return true;
@@ -302,6 +414,161 @@ export function AdminPage({
             <div className="overview-kpi sky">
               <div className="overview-kpi-value">{returnedCount}</div>
               <div className="overview-kpi-label">คืนเรียบร้อยแล้ว</div>
+            </div>
+          </div>
+
+          <div className="overview-charts-grid">
+            <div className="overview-card">
+              <div className="overview-card-header">
+                <h3>ยอดการยืม 7 วันย้อนหลัง</h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+                  รวม {last7DaysChart.days.reduce((s, d) => s + d.count, 0)} รายการ
+                </span>
+              </div>
+              <svg
+                viewBox="0 0 350 140"
+                className="chart-svg"
+                role="img"
+                aria-label="กราฟแท่งยอดการยืม 7 วันย้อนหลัง"
+              >
+                {last7DaysChart.days.map((d, idx) => {
+                  const barH = Math.max(6, Math.round((d.count / last7DaysChart.max) * 84));
+                  const x = 14 + idx * 48;
+                  const y = 108 - barH;
+                  return (
+                    <g key={d.key}>
+                      <rect x={x} y={24} width={28} height={84} rx={8} fill="var(--bg-subtle)" />
+                      <rect
+                        x={x}
+                        y={y}
+                        width={28}
+                        height={barH}
+                        rx={8}
+                        fill={d.count > 0 ? 'var(--color-primary)' : 'var(--border-strong)'}
+                      />
+                      <text
+                        x={x + 14}
+                        y={y - 6}
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontWeight="600"
+                        fill="var(--color-text-primary)"
+                      >
+                        {d.count}
+                      </text>
+                      <text
+                        x={x + 14}
+                        y={128}
+                        textAnchor="middle"
+                        fontSize="11"
+                        fill="var(--color-text-secondary)"
+                      >
+                        {d.label}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            <div className="overview-card">
+              <div className="overview-card-header">
+                <h3>สัดส่วนสถานะคลังอุปกรณ์</h3>
+                <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+                  {stockDistribution.totalPieces} ชิ้น
+                </span>
+              </div>
+              <div className="donut-wrap">
+                <svg
+                  width="116"
+                  height="116"
+                  viewBox="0 0 116 116"
+                  role="img"
+                  aria-label="กราฟโดนัทสัดส่วนคลังอุปกรณ์"
+                >
+                  <circle
+                    cx="58"
+                    cy="58"
+                    r={stockDistribution.radius}
+                    fill="none"
+                    stroke="var(--bg-subtle)"
+                    strokeWidth="12"
+                  />
+                  {stockDistribution.totalPieces > 0 && (
+                    <g transform="rotate(-90 58 58)">
+                      <circle
+                        cx="58"
+                        cy="58"
+                        r={stockDistribution.radius}
+                        fill="none"
+                        stroke="var(--color-primary)"
+                        strokeWidth="12"
+                        strokeDasharray={`${stockDistribution.availLen} ${stockDistribution.circumference}`}
+                        strokeDashoffset={0}
+                      />
+                      <circle
+                        cx="58"
+                        cy="58"
+                        r={stockDistribution.radius}
+                        fill="none"
+                        stroke="#d9822b"
+                        strokeWidth="12"
+                        strokeDasharray={`${stockDistribution.borrowLen} ${stockDistribution.circumference}`}
+                        strokeDashoffset={-stockDistribution.availLen}
+                      />
+                      <circle
+                        cx="58"
+                        cy="58"
+                        r={stockDistribution.radius}
+                        fill="none"
+                        stroke="var(--color-danger)"
+                        strokeWidth="12"
+                        strokeDasharray={`${stockDistribution.maintLen} ${stockDistribution.circumference}`}
+                        strokeDashoffset={
+                          -(stockDistribution.availLen + stockDistribution.borrowLen)
+                        }
+                      />
+                    </g>
+                  )}
+                  <text
+                    x="58"
+                    y="55"
+                    textAnchor="middle"
+                    fontSize="18"
+                    fontWeight="700"
+                    fill="var(--color-text-primary)"
+                  >
+                    {stockDistribution.availPct}%
+                  </text>
+                  <text
+                    x="58"
+                    y="72"
+                    textAnchor="middle"
+                    fontSize="10"
+                    fill="var(--color-text-secondary)"
+                  >
+                    พร้อมยืม
+                  </text>
+                </svg>
+
+                <div className="donut-legend">
+                  <div className="donut-legend-row">
+                    <span className="donut-dot" style={{ background: 'var(--color-primary)' }} />
+                    <span>พร้อมให้ยืม</span>
+                    <strong>{stockDistribution.availablePieces}</strong>
+                  </div>
+                  <div className="donut-legend-row">
+                    <span className="donut-dot" style={{ background: '#d9822b' }} />
+                    <span>ถูกยืม / ไม่ว่าง</span>
+                    <strong>{stockDistribution.borrowedPieces}</strong>
+                  </div>
+                  <div className="donut-legend-row">
+                    <span className="donut-dot" style={{ background: 'var(--color-danger)' }} />
+                    <span>รอซ่อมบำรุง</span>
+                    <strong>{stockDistribution.maintenancePieces}</strong>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -631,14 +898,39 @@ export function AdminPage({
       {/* ───────── TAB: INVENTORY ───────── */}
       {adminTab === 'inventory' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
-            <button
-              className="form-submit-btn"
-              style={{ width: 'auto', padding: '10px 20px' }}
-              onClick={onAddItem}
-            >
-              ➕ เพิ่มอุปกรณ์/พัสดุชิ้นใหม่
-            </button>
+          <div className="table-toolbar">
+            <input
+              type="text"
+              className="search-input"
+              style={{ maxWidth: '320px' }}
+              placeholder="ค้นหาชื่อสินค้า หมวดหมู่ หรือสถานที่..."
+              value={inventorySearch}
+              onChange={(e) => setInventorySearch(e.target.value)}
+            />
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button type="button" className="btn-sm btn-edit" onClick={handleDownloadCsvTemplate}>
+                📄 ไฟล์ตัวอย่าง CSV
+              </button>
+              <label
+                className="btn-sm btn-edit"
+                style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+              >
+                📤 Import CSV
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleCsvFileChange}
+                  style={{ display: 'none' }}
+                />
+              </label>
+              <button
+                className="form-submit-btn"
+                style={{ width: 'auto', padding: '8px 18px', minHeight: '36px' }}
+                onClick={onAddItem}
+              >
+                ➕ เพิ่มอุปกรณ์ใหม่
+              </button>
+            </div>
           </div>
 
           <div className="table-container">
@@ -654,7 +946,7 @@ export function AdminPage({
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
+                {filteredInventory.map((item) => (
                   <tr
                     key={item._id}
                     style={item.name === 'เอสแดง' ? { background: 'var(--bg-subtle)' } : {}}
@@ -697,7 +989,7 @@ export function AdminPage({
                         {item.description || 'ไม่มีรายละเอียด'}
                       </div>
                     </td>
-                    <td style={{ textTransform: 'capitalize' }}>{item.category}</td>
+                    <td>{getCategoryLabel(item.category)}</td>
                     <td>
                       <span style={{ fontWeight: 600 }}>{item.availableQuantity}</span> /{' '}
                       {item.totalQuantity} {item.unit}
@@ -714,24 +1006,19 @@ export function AdminPage({
                         }
                       >
                         {item.status === 'active'
-                          ? '🟢 ใช้งานปกติ'
+                          ? 'ใช้งานปกติ'
                           : item.status === 'maintenance'
-                            ? '🟡 ซ่อมบำรุง'
-                            : '🔴 เลิกใช้งาน'}
+                            ? 'ซ่อมบำรุง'
+                            : 'เลิกใช้งาน'}
                       </span>
                     </td>
                     <td>
                       <div className="action-buttons">
                         <button
-                          className="btn-sm btn-edit"
+                          className="btn-sm btn-approve"
                           onClick={() => setSelectedItemForUnits(item)}
-                          style={{
-                            background: 'rgba(139,92,246,0.15)',
-                            color: '#a78bfa',
-                            borderColor: 'rgba(139,92,246,0.3)',
-                          }}
                         >
-                          🏷️ Units
+                          🏷️ Units / QR
                         </button>
                         <button className="btn-sm btn-edit" onClick={() => onEditItem(item)}>
                           แก้ไข
@@ -755,16 +1042,26 @@ export function AdminPage({
       {/* ───────── TAB: LOGS ───────── */}
       {adminTab === 'logs' && (
         <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>
-            🪵 บันทึกกิจกรรมระบบ (System Audit Log / History)
-          </h3>
-          {auditLogs.length === 0 ? (
+          <div className="table-toolbar">
+            <h3 style={{ fontSize: '16px', fontWeight: 600 }}>
+              🪵 บันทึกกิจกรรมระบบ ({filteredLogs.length})
+            </h3>
+            <input
+              type="text"
+              className="search-input"
+              style={{ maxWidth: '320px' }}
+              placeholder="ค้นหากิจกรรม รายละเอียด หรือผู้ดำเนินการ..."
+              value={logSearch}
+              onChange={(e) => setLogSearch(e.target.value)}
+            />
+          </div>
+          {filteredLogs.length === 0 ? (
             <div className="empty-state">
-              <p>ยังไม่มีบันทึกกิจกรรมในระบบ</p>
+              <p>ไม่พบบันทึกกิจกรรมที่ตรงกับคำค้นหา</p>
             </div>
           ) : (
             <div className="logs-list">
-              {auditLogs.map((log) => (
+              {filteredLogs.map((log) => (
                 <div key={log._id} className="log-item">
                   <div className="log-meta-group">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

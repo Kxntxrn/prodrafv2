@@ -1269,6 +1269,54 @@
   align-items: start;
 }
 
+.overview-charts-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.donut-legend {
+  flex: 1;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.donut-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.donut-legend-row strong {
+  margin-left: auto;
+  color: var(--color-text-primary);
+}
+
+.donut-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .overview-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
@@ -1357,7 +1405,8 @@
   .overview-kpi-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .overview-grid {
+  .overview-grid,
+  .overview-charts-grid {
     grid-template-columns: 1fr;
   }
 }

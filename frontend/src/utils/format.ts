@@ -131,3 +131,84 @@ export function downloadCsv(filename: string, headers: string[], rows: string[][
   link.click();
   URL.revokeObjectURL(url);
 }
+
+export interface CsvImportItemRow {
+  name: string;
+  category: 'equipment' | 'tool' | 'book' | 'device' | 'other';
+  totalQuantity: number;
+  unit: string;
+  location: string;
+  description: string;
+}
+
+const VALID_CATEGORIES = new Set(['equipment', 'tool', 'book', 'device', 'other']);
+
+function parseCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+export function parseItemsCsv(csvText: string): CsvImportItemRow[] {
+  const cleaned = csvText.replace(/^\uFEFF/, '');
+  const lines = cleaned
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return [];
+
+  const firstCells = parseCsvLine(lines[0]).map((c) => c.toLowerCase());
+  const looksLikeHeader =
+    firstCells[0] === 'name' ||
+    firstCells[0].includes('ชื่อ') ||
+    firstCells[1] === 'category' ||
+    firstCells[1]?.includes('หมวด');
+  const dataLines = looksLikeHeader ? lines.slice(1) : lines;
+
+  const result: CsvImportItemRow[] = [];
+  for (const line of dataLines) {
+    if (result.length >= 100) break;
+    const [rawName = '', rawCat = '', rawQty = '1', rawUnit = 'ชิ้น', rawLoc = '', rawDesc = ''] =
+      parseCsvLine(line);
+    const name = rawName.trim().slice(0, 200);
+    if (!name) continue;
+    const catKey = rawCat.trim().toLowerCase();
+    const category = (
+      VALID_CATEGORIES.has(catKey) ? catKey : 'other'
+    ) as CsvImportItemRow['category'];
+    const parsedQty = Math.floor(Number(rawQty));
+    const totalQuantity =
+      Number.isFinite(parsedQty) && parsedQty >= 1 ? Math.min(parsedQty, 100) : 1;
+    result.push({
+      name,
+      category,
+      totalQuantity,
+      unit: rawUnit.trim().slice(0, 50) || 'ชิ้น',
+      location: rawLoc.trim().slice(0, 200),
+      description: rawDesc.trim().slice(0, 2000),
+    });
+  }
+  return result;
+}

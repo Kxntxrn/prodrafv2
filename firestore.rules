@@ -66,7 +66,7 @@ service cloud.firestore {
     // Collection: auditLogs
     // Document ID: {id}
     // Fields:
-    //   - action: string (required, 1..100 chars; non-admins restricted to LOGIN, SUBMIT_BORROW, AUTO_BORROW, AUTO_RETURN, RETURN_DAMAGED)
+    //   - action: string (required, 1..100 chars; non-admins restricted to LOGIN, SUBMIT_BORROW, AUTO_BORROW, AUTO_RETURN, RETURN_DAMAGED, EXTEND_BORROW)
     //   - details: string (required, 1..2000 chars)
     //   - performedBy: string (required, == auth token email, 1..254 chars)
     //   - createdAt: string (required, 1..64 chars)
@@ -371,9 +371,11 @@ service cloud.firestore {
         && (isAdmin()
           || (signedIn()
             && resource.data.firebaseUid == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'actualReturnDate', 'notes', 'updatedAt'])
             && resource.data.status in ['borrowed', 'overdue']
-            && request.resource.data.status == 'returned'));
+            && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'actualReturnDate', 'notes', 'updatedAt'])
+                && request.resource.data.status == 'returned')
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expectedReturnDate', 'notes', 'updatedAt'])
+                && request.resource.data.status == resource.data.status))));
       allow delete: if false;
     }
 
@@ -382,7 +384,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.performedBy == request.auth.token.email
         && (isAdmin()
-          || request.resource.data.action in ['LOGIN', 'SUBMIT_BORROW', 'AUTO_BORROW', 'AUTO_RETURN', 'RETURN_DAMAGED'])
+          || request.resource.data.action in ['LOGIN', 'SUBMIT_BORROW', 'AUTO_BORROW', 'AUTO_RETURN', 'RETURN_DAMAGED', 'EXTEND_BORROW'])
         && isValidAuditLog(request.resource.data);
       allow update, delete: if false;
     }

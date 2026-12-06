@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { db } from '../config/firebase';
-import { sanitizeImageUrl } from '../utils/format';
+import { sanitizeImageUrl, type CsvImportItemRow } from '../utils/format';
 
 export interface Item {
   _id: string;
@@ -491,6 +491,87 @@ export async function autoReturnBorrowing(input: {
       `${isDamaged ? 'แจ้งชำรุดตอนคืน (ส่งซ่อมบำรุง)' : 'คืนอุปกรณ์อัตโนมัติ'}: ${primaryLine?.itemName ?? input.borrowingId}${
         primaryLine?.serialNumber ? ` [${primaryLine.serialNumber}]` : ''
       }${input.returnNote?.trim() ? ` | ${input.returnNote.trim()}` : ''}`,
+      input.user.email,
+    );
+  } catch (error) {
+    asAppError(error);
+  }
+}
+
+export async function importItemsFromCsv(
+  rows: CsvImportItemRow[],
+  actorEmail: string,
+): Promise<number> {
+  let imported = 0;
+  for (const row of rows) {
+    await saveItem(
+      null,
+      {
+        name: row.name,
+        category: row.category,
+        totalQuantity: row.totalQuantity,
+        availableQuantity: row.totalQuantity,
+        unit: row.unit,
+        location: row.location,
+        description: row.description,
+        imageUrl: '',
+        status: 'active',
+      },
+      actorEmail,
+    );
+    imported += 1;
+  }
+  return imported;
+}
+
+export async function extendBorrowReturnDate(input: {
+  borrowingId: string;
+  newExpectedReturnDate: string;
+  user: AppUser;
+  reason?: string;
+}): Promise<void> {
+  try {
+    const parsed = new Date(input.newExpectedReturnDate);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new AppError('รูปแบบวันที่ไม่ถูกต้อง');
+    }
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const maxDate = new Date(todayStart.getTime() + 90 * 86_400_000);
+    if (parsed < todayStart || parsed > maxDate) {
+      throw new AppError('วันกำหนดคืนใหม่ต้องอยู่ระหว่างวันนี้ถึงไม่เกิน 90 วันข้างหน้า');
+    }
+
+    const ref = doc(db, 'borrowings', input.borrowingId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new AppError('ไม่พบรายการยืม');
+    const borrowing = snap.data() as Borrowing;
+    if (borrowing.firebaseUid !== input.user.firebaseUid && input.user.role !== 'admin') {
+      throw new AppError('คุณไม่มีสิทธิ์เลื่อนวันคืนรายการนี้');
+    }
+    if (borrowing.status !== 'borrowed' && borrowing.status !== 'overdue') {
+      throw new AppError('สามารถเลื่อนวันคืนได้เฉพาะรายการที่กำลังยืมอยู่เท่านั้น');
+    }
+
+    const now = new Date().toISOString();
+    const newIso = parsed.toISOString();
+    const trimmedReason = input.reason?.trim();
+    const noteText = trimmedReason
+      ? `เลื่อนวันคืนเป็น ${input.newExpectedReturnDate}: ${trimmedReason}`
+      : `เลื่อนวันคืนเป็น ${input.newExpectedReturnDate}`;
+
+    await updateDoc(ref, {
+      expectedReturnDate: newIso,
+      notes: noteText,
+      updatedAt: now,
+    });
+
+    const itemNames = (borrowing.items || []).map((i) => i.itemName).join(', ');
+    writeLog(
+      'EXTEND_BORROW',
+      `เลื่อนวันคืน: ${itemNames || input.borrowingId} → ${input.newExpectedReturnDate}${
+        trimmedReason ? ` | ${trimmedReason}` : ''
+      }`,
       input.user.email,
     );
   } catch (error) {

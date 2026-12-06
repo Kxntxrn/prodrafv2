@@ -5,7 +5,9 @@ import { auth, googleProvider, signInWithPopup, signOut } from './config/firebas
 import {
   autoBorrowItem,
   autoReturnBorrowing,
+  extendBorrowReturnDate,
   getItem,
+  importItemsFromCsv,
   listAllBorrowings,
   listItems,
   listLogs,
@@ -25,7 +27,7 @@ import { InventoryPage } from './pages/InventoryPage';
 import { ItemDetailPage } from './pages/ItemDetailPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBorrowingsPage } from './pages/MyBorrowingsPage';
-import { getOverdueDays } from './utils/format';
+import { getOverdueDays, type CsvImportItemRow } from './utils/format';
 import { navigateTo, parseHashRoute, type AppRoute } from './utils/router';
 
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
@@ -322,6 +324,40 @@ function App() {
     }
   };
 
+  const handleExtendBorrow = async (
+    borrowingId: string,
+    newExpectedReturnDate: string,
+    reason?: string,
+  ) => {
+    if (!user) return;
+    const ok = await runWithPopup(
+      'กำลังเลื่อนวันคืน...',
+      'เลื่อนวันกำหนดคืนเรียบร้อยแล้ว',
+      () => extendBorrowReturnDate({ borrowingId, newExpectedReturnDate, user, reason }),
+      'ไม่สามารถเลื่อนวันคืนได้',
+    );
+    if (ok) {
+      void fetchMyBorrowings(user.firebaseUid);
+      if (user.role === 'admin')
+        void listAllBorrowings()
+          .then(setAllBorrowings)
+          .catch(() => {});
+    }
+  };
+
+  const handleImportCsv = async (rows: CsvImportItemRow[]) => {
+    if (!user || rows.length === 0) return;
+    const ok = await runWithPopup(
+      `กำลังนำเข้าอุปกรณ์ ${rows.length} รายการพร้อมสร้าง QR...`,
+      `นำเข้าอุปกรณ์ ${rows.length} รายการเรียบร้อยแล้ว`,
+      async () => {
+        await importItemsFromCsv(rows, user.email);
+      },
+      'ไม่สามารถนำเข้าไฟล์ CSV ได้',
+    );
+    if (ok) void fetchAdminData();
+  };
+
   const handleSaveProfile = async (fields: {
     displayName: string;
     phone: string;
@@ -524,6 +560,7 @@ function App() {
               borrowings={myBorrowings}
               loading={loading}
               onReturn={handleSelfReturn}
+              onExtend={handleExtendBorrow}
             />
           )}
 
@@ -556,6 +593,7 @@ function App() {
                   setShowItemModal(true);
                 }}
                 onDeleteItem={handleDeleteItem}
+                onImportCsv={handleImportCsv}
                 onRefresh={fetchAdminData}
                 onToast={showToast}
               />
