@@ -212,6 +212,11 @@ function App() {
     if (route.page === 'inventory') {
       fetchItems();
       fetchMyBorrowings(user.firebaseUid);
+      if (user.role === 'admin') {
+        void listAllBorrowings()
+          .then(setAllBorrowings)
+          .catch(() => {});
+      }
     } else if (route.page === 'item-detail') {
       fetchItemDetail(route.itemId);
       fetchMyBorrowings(user.firebaseUid);
@@ -330,9 +335,11 @@ function App() {
 
   const notifications: AppNotification[] = (() => {
     const list: AppNotification[] = [];
+    const seenIds = new Set<string>();
     const now = Date.now();
     for (const b of myBorrowings) {
       if (b.status !== 'borrowed' && b.status !== 'overdue') continue;
+      seenIds.add(b._id);
       const overdueDays = getOverdueDays(b);
       const label = b.items.map((i) => i.itemName).join(', ');
       if (overdueDays > 0) {
@@ -354,6 +361,22 @@ function App() {
             route: { page: 'my-borrowings' },
           });
         }
+      }
+    }
+    if (user?.role === 'admin') {
+      for (const b of allBorrowings) {
+        if (seenIds.has(b._id)) continue;
+        const overdueDays = getOverdueDays(b);
+        if (overdueDays <= 0) continue;
+        const borrowerName = typeof b.userId === 'object' ? b.userId.displayName : b.firebaseUid;
+        const label = b.items.map((i) => i.itemName).join(', ');
+        list.push({
+          id: `admin-overdue-${b._id}`,
+          title: `[แอดมิน] ${borrowerName} เกินกำหนด ${overdueDays} วัน`,
+          subtitle: label,
+          severity: 'danger',
+          route: { page: 'admin' },
+        });
       }
     }
     return list;

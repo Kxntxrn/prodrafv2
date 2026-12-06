@@ -1092,16 +1092,27 @@
   justify-content: center;
 }
 
+.notif-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 240;
+  background: transparent;
+}
+
 .notif-popover {
-  position: absolute;
-  right: 0;
-  top: 44px;
-  width: 290px;
+  position: fixed;
+  top: 70px;
+  right: 24px;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 96px);
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   z-index: 250;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   animation: modalReveal 0.15s ease-out;
 }
@@ -1113,6 +1124,7 @@
   padding: 12px 14px;
   border-bottom: 1px solid var(--border-color);
   font-size: 13px;
+  flex-shrink: 0;
 }
 
 .notif-empty {
@@ -1125,7 +1137,7 @@
 .notif-list {
   display: flex;
   flex-direction: column;
-  max-height: 260px;
+  max-height: min(60vh, 320px);
   overflow-y: auto;
 }
 
@@ -1402,6 +1414,28 @@
 
 /* Mobile Responsive */
 @media (max-width: 768px) {
+  .notif-backdrop {
+    background: rgba(26, 36, 32, 0.18);
+  }
+
+  .notif-popover {
+    left: 12px;
+    right: 12px;
+    top: 70px;
+    width: auto;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+
+  .nav-user-actions {
+    gap: 8px;
+  }
+
+  .logout-btn {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+
   .sidebar {
     display: none;
   }

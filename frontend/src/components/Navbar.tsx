@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { AppUser } from '../lib/db';
 import type { AppRoute } from '../utils/router';
 
@@ -36,36 +36,46 @@ export function Navbar({
 }: NavbarProps) {
   const [showNotif, setShowNotif] = useState(false);
 
-  return (
-    <header className="navbar">
-      <div className="navbar-container">
-        <div className="nav-brand" onClick={() => onNavigate({ page: 'inventory' })}>
-          <div className="nav-brand-icon" aria-hidden="true">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-            >
-              <rect x="3" y="3" width="7" height="7" rx="1.5" />
-              <rect x="14" y="3" width="7" height="7" rx="1.5" />
-              <rect x="3" y="14" width="7" height="7" rx="1.5" />
-              <path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 19h2v2h-2zM19 14h2v2h-2z" />
-            </svg>
-          </div>
-          <div>
-            QR<span className="nav-brand-highlight">diwa</span>
-          </div>
-        </div>
+  useEffect(() => {
+    if (!showNotif) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowNotif(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showNotif]);
 
-        <div className="nav-user-actions">
-          <div style={{ position: 'relative' }}>
+  return (
+    <>
+      <header className="navbar">
+        <div className="navbar-container">
+          <div className="nav-brand" onClick={() => onNavigate({ page: 'inventory' })}>
+            <div className="nav-brand-icon" aria-hidden="true">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 19h2v2h-2zM19 14h2v2h-2z" />
+              </svg>
+            </div>
+            <div>
+              QR<span className="nav-brand-highlight">diwa</span>
+            </div>
+          </div>
+
+          <div className="nav-user-actions">
             <button
               type="button"
               className="notif-btn"
               aria-label="การแจ้งเตือน"
+              aria-expanded={showNotif}
               onClick={() => setShowNotif((v) => !v)}
             >
               <svg
@@ -84,69 +94,73 @@ export function Navbar({
               )}
             </button>
 
-            {showNotif && (
-              <div className="notif-popover">
-                <div className="notif-popover-header">
-                  <strong>การแจ้งเตือน ({notifications.length})</strong>
+            <button
+              type="button"
+              className="user-avatar-wrap"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              title={`${user.displayName} (${user.email}) — คลิกเพื่อแก้ไขโปรไฟล์`}
+              onClick={onOpenProfile}
+            >
+              {photoURL ? (
+                <img
+                  src={photoURL}
+                  alt={user.displayName}
+                  className="user-avatar"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="user-avatar">{user.displayName.charAt(0).toUpperCase()}</div>
+              )}
+              {user.role === 'admin' && <span className="user-role-dot" title="Admin" />}
+            </button>
+
+            <button className="logout-btn" onClick={onLogout}>
+              ออกจากระบบ
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Rendered outside <header> so backdrop-filter does not trap fixed positioning on mobile */}
+      {showNotif && (
+        <>
+          <div className="notif-backdrop" onClick={() => setShowNotif(false)} aria-hidden="true" />
+          <div className="notif-popover" role="dialog" aria-label="การแจ้งเตือน">
+            <div className="notif-popover-header">
+              <strong>การแจ้งเตือน ({notifications.length})</strong>
+              <button
+                type="button"
+                className="close-btn"
+                style={{ width: '28px', height: '28px', fontSize: '18px' }}
+                onClick={() => setShowNotif(false)}
+              >
+                ×
+              </button>
+            </div>
+            {notifications.length === 0 ? (
+              <div className="notif-empty">ไม่มีรายการใกล้ครบกำหนดหรือเกินกำหนดคืน</div>
+            ) : (
+              <div className="notif-list">
+                {notifications.map((n) => (
                   <button
+                    key={n.id}
                     type="button"
-                    className="close-btn"
-                    style={{ width: '24px', height: '24px', fontSize: '16px' }}
-                    onClick={() => setShowNotif(false)}
+                    className={`notif-item ${n.severity}`}
+                    onClick={() => {
+                      setShowNotif(false);
+                      onNavigate(n.route);
+                    }}
                   >
-                    ×
+                    <div className="notif-item-title">{n.title}</div>
+                    <div className="notif-item-sub">{n.subtitle}</div>
                   </button>
-                </div>
-                {notifications.length === 0 ? (
-                  <div className="notif-empty">ไม่มีรายการใกล้ครบกำหนดหรือเกินกำหนดคืน</div>
-                ) : (
-                  <div className="notif-list">
-                    {notifications.map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        className={`notif-item ${n.severity}`}
-                        onClick={() => {
-                          setShowNotif(false);
-                          onNavigate(n.route);
-                        }}
-                      >
-                        <div className="notif-item-title">{n.title}</div>
-                        <div className="notif-item-sub">{n.subtitle}</div>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                ))}
               </div>
             )}
           </div>
-
-          <button
-            type="button"
-            className="user-avatar-wrap"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-            title={`${user.displayName} (${user.email}) — คลิกเพื่อแก้ไขโปรไฟล์`}
-            onClick={onOpenProfile}
-          >
-            {photoURL ? (
-              <img
-                src={photoURL}
-                alt={user.displayName}
-                className="user-avatar"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="user-avatar">{user.displayName.charAt(0).toUpperCase()}</div>
-            )}
-            {user.role === 'admin' && <span className="user-role-dot" title="Admin" />}
-          </button>
-
-          <button className="logout-btn" onClick={onLogout}>
-            ออกจากระบบ
-          </button>
-        </div>
-      </div>
-    </header>
+        </>
+      )}
+    </>
   );
 }
 
