@@ -1038,7 +1038,7 @@
 .action-popup-circle.loading {
   border: 3.5px solid var(--color-primary-soft);
   border-top-color: var(--color-primary);
-  animation: statusSpin 0.75s linear infinite;
+  animation: statusSpin 1.1s linear infinite;
 }
 
 .action-popup-circle.success {
