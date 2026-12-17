@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { listUnits, type Borrowing, type Item, type Unit } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
-import { getCategoryLabel, sanitizeImageUrl } from '../utils/format';
+import { getCategoryLabel, parseSerialNumbers, sanitizeImageUrl } from '../utils/format';
 
 const UNIT_STATUS_LABEL: Record<Unit['status'], string> = {
   available: 'ว่าง',
@@ -82,7 +82,8 @@ export function ItemDetailPage({
           b.items.some(
             (line) =>
               line.itemId === item._id &&
-              (!line.serialNumber || line.serialNumber === scannedUnit.serial),
+              (!line.serialNumber ||
+                parseSerialNumbers(line.serialNumber).includes(scannedUnit.serial)),
           ),
       )
     : undefined;
@@ -310,6 +311,7 @@ export function ItemDetailPage({
                   className="form-input"
                   value={chosenUnitId}
                   onChange={(e) => setChosenUnitId(e.target.value)}
+                  disabled={cannotBorrow}
                 >
                   {availableUnits.map((u) => (
                     <option key={u._id} value={u._id}>

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  compareUnitsBySerial,
+  computeStockFromUnits,
   escapeHtml,
   getCategoryLabel,
   getEffectiveBorrowStatus,
   getOverdueDays,
   getStatusText,
   parseItemsCsv,
+  parseSerialNumbers,
   sanitizeImageUrl,
 } from './format';
 
@@ -90,5 +93,27 @@ describe('formatters and escaping', () => {
         description: '',
       },
     ]);
+  });
+
+  it('parses comma-separated serial numbers, sorts naturally, and computes stock from units', () => {
+    expect(parseSerialNumbers('เอสแดง-001, เอสแดง-002 , ')).toEqual(['เอสแดง-001', 'เอสแดง-002']);
+    expect(parseSerialNumbers('')).toEqual([]);
+
+    const units = [
+      { serial: 'เอสแดง-010', status: 'available' },
+      { serial: 'เอสแดง-002', status: 'borrowed' },
+      { serial: 'เอสแดง-001', status: 'available' },
+      { serial: 'เอสแดง-003', status: 'maintenance' },
+    ];
+    expect([...units].sort(compareUnitsBySerial).map((u) => u.serial)).toEqual([
+      'เอสแดง-001',
+      'เอสแดง-002',
+      'เอสแดง-003',
+      'เอสแดง-010',
+    ]);
+    expect(computeStockFromUnits(units)).toEqual({
+      totalQuantity: 4,
+      availableQuantity: 2,
+    });
   });
 });

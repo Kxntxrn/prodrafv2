@@ -16,7 +16,13 @@ import {
 } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { db } from '../config/firebase';
-import { sanitizeImageUrl, type CsvImportItemRow } from '../utils/format';
+import {
+  compareUnitsBySerial,
+  computeStockFromUnits,
+  parseSerialNumbers,
+  sanitizeImageUrl,
+  type CsvImportItemRow,
+} from '../utils/format';
 
 export interface Item {
   _id: string;
@@ -284,6 +290,29 @@ export async function removeItem(id: string, name: string, actorEmail: string): 
   }
 }
 
+async function resolveBorrowedUnitIdsForLine(
+  itemId: string,
+  line: Pick<BorrowingItem, 'quantity' | 'serialNumber'>,
+  borrowerUid: string,
+): Promise<string[]> {
+  const snap = await getDocs(collection(db, 'items', itemId, 'units'));
+  const borrowedUnits = snap.docs
+    .map((row) => withId<Unit>(row.id, { ...row.data(), itemId }))
+    .filter((u) => u.status === 'borrowed')
+    .sort(compareUnitsBySerial);
+  if (borrowedUnits.length === 0) return [];
+
+  const serials = parseSerialNumbers(line.serialNumber);
+  if (serials.length > 0) {
+    const serialSet = new Set(serials);
+    return borrowedUnits.filter((u) => serialSet.has(u.serial)).map((u) => u._id);
+  }
+  return borrowedUnits
+    .filter((u) => !u.borrowedByUid || u.borrowedByUid === borrowerUid)
+    .slice(0, Math.max(1, line.quantity))
+    .map((u) => u._id);
+}
+
 export async function autoBorrowItem(input: {
   user: AppUser;
   item: Item;
@@ -294,17 +323,39 @@ export async function autoBorrowItem(input: {
   unitId?: string;
 }): Promise<void> {
   try {
+    let candidateUnitIds: string[] = [];
+    if (input.unitId && input.quantity === 1) {
+      candidateUnitIds = [input.unitId];
+    } else {
+      const unitsSnap = await getDocs(collection(db, 'items', input.item._id, 'units'));
+      if (!unitsSnap.empty) {
+        const availableUnits = unitsSnap.docs
+          .map((row) => withId<Unit>(row.id, { ...row.data(), itemId: input.item._id }))
+          .filter((u) => u.status === 'available')
+          .sort(compareUnitsBySerial);
+        if (availableUnits.length < input.quantity) {
+          throw new AppError(
+            `อุปกรณ์รายชิ้นที่ว่างไม่พอ (ว่าง ${availableUnits.length} ${input.item.unit})`,
+          );
+        }
+        candidateUnitIds = availableUnits.slice(0, input.quantity).map((u) => u._id);
+      }
+    }
+
     let errorMessage = '';
     let borrowedSerial = '';
     const now = new Date().toISOString();
 
     await runTransaction(db, async (tx) => {
       errorMessage = '';
+      borrowedSerial = '';
       const itemRef = doc(db, 'items', input.item._id);
-      const unitRef = input.unitId ? doc(db, 'items', input.item._id, 'units', input.unitId) : null;
-      const [itemSnap, unitSnap] = await Promise.all([
+      const unitRefs = candidateUnitIds.map((unitId) =>
+        doc(db, 'items', input.item._id, 'units', unitId),
+      );
+      const [itemSnap, ...unitSnaps] = await Promise.all([
         tx.get(itemRef),
-        unitRef ? tx.get(unitRef) : Promise.resolve(null),
+        ...unitRefs.map((ref) => tx.get(ref)),
       ]);
 
       if (!itemSnap.exists()) {
@@ -322,7 +373,9 @@ export async function autoBorrowItem(input: {
         return;
       }
 
-      if (unitRef && unitSnap) {
+      const serials: string[] = [];
+      for (let i = 0; i < unitRefs.length; i += 1) {
+        const unitSnap = unitSnaps[i];
         if (!unitSnap.exists()) {
           errorMessage = 'ไม่พบรหัสอุปกรณ์ชิ้นนี้ในระบบ';
           return;
@@ -332,13 +385,17 @@ export async function autoBorrowItem(input: {
           errorMessage = `อุปกรณ์ ${unitData.serial} ไม่ว่างในขณะนี้`;
           return;
         }
-        borrowedSerial = unitData.serial;
+        serials.push(unitData.serial);
+      }
+
+      for (const unitRef of unitRefs) {
         tx.update(unitRef, {
           status: 'borrowed',
           borrowedByUid: input.user.firebaseUid,
           updatedAt: now,
         });
       }
+      borrowedSerial = serials.join(', ').slice(0, 200);
 
       tx.update(itemRef, {
         availableQuantity: available - input.quantity,
@@ -396,22 +453,22 @@ export async function autoReturnBorrowing(input: {
 }): Promise<void> {
   try {
     const isDamaged = input.condition === 'damaged';
-    // Resolve linked unitId before transaction if not explicitly provided.
-    let resolvedUnitId = input.unitId;
     const preSnap = await getDoc(doc(db, 'borrowings', input.borrowingId));
     if (!preSnap.exists()) throw new AppError('ไม่พบรายการยืม');
     const preBorrow = preSnap.data() as Borrowing;
     const primaryLine = preBorrow.items?.[0];
 
-    if (!resolvedUnitId && primaryLine?.itemId && primaryLine.serialNumber) {
-      const unitMatches = await getDocs(
-        query(
-          collection(db, 'items', primaryLine.itemId, 'units'),
-          where('serial', '==', primaryLine.serialNumber),
-        ),
+    const unitIdSet = new Set<string>();
+    if (input.unitId) unitIdSet.add(input.unitId);
+    if (primaryLine?.itemId) {
+      const matched = await resolveBorrowedUnitIdsForLine(
+        primaryLine.itemId,
+        primaryLine,
+        preBorrow.firebaseUid,
       );
-      resolvedUnitId = unitMatches.docs[0]?.id;
+      matched.forEach((id) => unitIdSet.add(id));
     }
+    const resolvedUnitIds = Array.from(unitIdSet);
 
     let errorMessage = '';
     const now = new Date().toISOString();
@@ -420,15 +477,14 @@ export async function autoReturnBorrowing(input: {
       errorMessage = '';
       const borrowRef = doc(db, 'borrowings', input.borrowingId);
       const itemRef = primaryLine?.itemId ? doc(db, 'items', primaryLine.itemId) : null;
-      const unitRef =
-        primaryLine?.itemId && resolvedUnitId
-          ? doc(db, 'items', primaryLine.itemId, 'units', resolvedUnitId)
-          : null;
+      const unitRefs = primaryLine?.itemId
+        ? resolvedUnitIds.map((unitId) => doc(db, 'items', primaryLine.itemId, 'units', unitId))
+        : [];
 
-      const [borrowSnap, itemSnap, unitSnap] = await Promise.all([
+      const [borrowSnap, itemSnap, ...unitSnaps] = await Promise.all([
         tx.get(borrowRef),
         itemRef ? tx.get(itemRef) : Promise.resolve(null),
-        unitRef ? tx.get(unitRef) : Promise.resolve(null),
+        ...unitRefs.map((ref) => tx.get(ref)),
       ]);
 
       if (!borrowSnap.exists()) {
@@ -459,10 +515,12 @@ export async function autoReturnBorrowing(input: {
         });
       }
 
-      if (unitRef && unitSnap?.exists()) {
+      for (let i = 0; i < unitRefs.length; i += 1) {
+        const unitSnap = unitSnaps[i];
+        if (!unitSnap?.exists()) continue;
         const unitData = unitSnap.data() as Unit;
         if (unitData.status === 'borrowed') {
-          tx.update(unitRef, {
+          tx.update(unitRefs[i], {
             status: isDamaged ? 'maintenance' : 'available',
             borrowedByUid: '',
             updatedAt: now,
@@ -626,6 +684,24 @@ export async function updateBorrowStatus(input: {
   admin: AppUser;
 }): Promise<string> {
   try {
+    // Pre-resolve borrowed unit refs when returning so unit status stays in sync with stock.
+    const returnUnitPairs: Array<{ itemId: string; unitId: string }> = [];
+    if (input.status === 'returned') {
+      const preSnap = await getDoc(doc(db, 'borrowings', input.id));
+      if (preSnap.exists()) {
+        const preBorrow = preSnap.data() as Borrowing;
+        for (const line of preBorrow.items || []) {
+          if (!line.itemId) continue;
+          const unitIds = await resolveBorrowedUnitIdsForLine(
+            line.itemId,
+            line,
+            preBorrow.firebaseUid,
+          );
+          unitIds.forEach((unitId) => returnUnitPairs.push({ itemId: line.itemId, unitId }));
+        }
+      }
+    }
+
     let errorMessage = '';
     let logAction = 'UPDATE_BORROW';
     let logDetails = '';
@@ -708,23 +784,46 @@ export async function updateBorrowStatus(input: {
       }
 
       if (input.status === 'returned') {
-        const itemSnaps = await Promise.all(
-          items
-            .filter((line) => Boolean(line.itemId))
-            .map(async (line) => ({
-              line,
-              ref: doc(db, 'items', line.itemId),
-              snap: await tx.get(doc(db, 'items', line.itemId)),
-            })),
-        );
+        const [itemSnaps, unitSnaps] = await Promise.all([
+          Promise.all(
+            items
+              .filter((line) => Boolean(line.itemId))
+              .map(async (line) => ({
+                line,
+                ref: doc(db, 'items', line.itemId),
+                snap: await tx.get(doc(db, 'items', line.itemId)),
+              })),
+          ),
+          Promise.all(
+            returnUnitPairs.map(async ({ itemId, unitId }) => {
+              const ref = doc(db, 'items', itemId, 'units', unitId);
+              return { ref, snap: await tx.get(ref) };
+            }),
+          ),
+        ]);
 
         for (const entry of itemSnaps) {
           if (!entry.snap.exists()) continue;
           const available = Number(entry.snap.data().availableQuantity || 0);
+          const total = Number(entry.snap.data().totalQuantity || available);
           tx.update(entry.ref, {
-            availableQuantity: available + entry.line.quantity,
+            availableQuantity:
+              total > 0
+                ? Math.min(total, available + entry.line.quantity)
+                : available + entry.line.quantity,
             updatedAt: now,
           });
+        }
+
+        for (const unitEntry of unitSnaps) {
+          if (!unitEntry.snap.exists()) continue;
+          if (unitEntry.snap.data().status === 'borrowed') {
+            tx.update(unitEntry.ref, {
+              status: 'available',
+              borrowedByUid: '',
+              updatedAt: now,
+            });
+          }
         }
 
         tx.update(borrowRef, {
@@ -798,7 +897,37 @@ export function decodeQrContent(
 export async function listUnits(itemId: string): Promise<Unit[]> {
   try {
     const snap = await getDocs(collection(db, 'items', itemId, 'units'));
-    return snap.docs.map((row) => withId<Unit>(row.id, { ...row.data(), itemId }));
+    return snap.docs
+      .map((row) => withId<Unit>(row.id, { ...row.data(), itemId }))
+      .sort(compareUnitsBySerial);
+  } catch (error) {
+    asAppError(error);
+  }
+}
+
+export async function syncItemStockFromUnits(
+  itemId: string,
+): Promise<{ totalQuantity: number; availableQuantity: number } | null> {
+  try {
+    const [unitsSnap, itemSnap] = await Promise.all([
+      getDocs(collection(db, 'items', itemId, 'units')),
+      getDoc(doc(db, 'items', itemId)),
+    ]);
+    if (unitsSnap.empty || !itemSnap.exists()) return null;
+    const units = unitsSnap.docs.map((row) => row.data() as Unit);
+    const next = computeStockFromUnits(units);
+    const itemData = itemSnap.data() as Item;
+    if (
+      itemData.totalQuantity !== next.totalQuantity ||
+      itemData.availableQuantity !== next.availableQuantity
+    ) {
+      await updateDoc(doc(db, 'items', itemId), {
+        totalQuantity: next.totalQuantity,
+        availableQuantity: next.availableQuantity,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    return next;
   } catch (error) {
     asAppError(error);
   }
@@ -822,6 +951,7 @@ export async function addUnit(
       createdAt: now,
       updatedAt: now,
     });
+    await syncItemStockFromUnits(itemId);
     await writeLog('ADD_UNIT', `เพิ่ม Unit: ${fields.serial} ให้กับ item ${itemId}`, actorEmail);
   } catch (error) {
     asAppError(error);
@@ -836,7 +966,13 @@ export async function updateUnit(
 ): Promise<void> {
   try {
     const now = new Date().toISOString();
-    await updateDoc(doc(db, 'items', itemId, 'units', unitId), { ...fields, updatedAt: now });
+    const payload = {
+      ...fields,
+      ...(fields.status && fields.status !== 'borrowed' ? { borrowedByUid: '' } : {}),
+      updatedAt: now,
+    };
+    await updateDoc(doc(db, 'items', itemId, 'units', unitId), payload);
+    await syncItemStockFromUnits(itemId);
     await writeLog(
       'UPDATE_UNIT',
       `อัปเดต Unit ${unitId}${fields.status ? ` → ${fields.status}` : ''}`,
@@ -854,6 +990,7 @@ export async function deleteUnit(
 ): Promise<void> {
   try {
     await deleteDoc(doc(db, 'items', itemId, 'units', unitId));
+    await syncItemStockFromUnits(itemId);
     await writeLog('DELETE_UNIT', `ลบ Unit ${unitId} จาก item ${itemId}`, actorEmail);
   } catch (error) {
     asAppError(error);

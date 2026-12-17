@@ -141,6 +141,10 @@
 .sidebar {
   width: 224px;
   flex-shrink: 0;
+  position: sticky;
+  top: 64px;
+  height: calc(100vh - 64px);
+  overflow-y: auto;
   background: var(--bg-surface);
   border-right: 1px solid var(--border-color);
   padding: 20px 14px;
@@ -1205,6 +1209,17 @@
   border-radius: var(--radius-sm);
   margin-bottom: 14px;
   border: 1px solid var(--border-color);
+}
+
+.item-card-thumb-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--bg-subtle);
+  color: var(--color-text-muted);
+  font-size: 12px;
 }
 
 .item-detail-thumb {

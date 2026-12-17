@@ -1089,7 +1089,7 @@ export function AdminPage({
       {selectedItemForUnits && (
         <Suspense fallback={null}>
           <UnitsModal
-            item={selectedItemForUnits}
+            item={items.find((i) => i._id === selectedItemForUnits._id) ?? selectedItemForUnits}
             actorEmail={actorEmail}
             onClose={() => setSelectedItemForUnits(null)}
             onToast={onToast}

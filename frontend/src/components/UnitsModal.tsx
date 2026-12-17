@@ -8,6 +8,7 @@ import {
   completeUnitMaintenance,
   encodeQrContent,
   generateUnitsForItem,
+  syncItemStockFromUnits,
   type Item,
   type Unit,
 } from '../lib/db';
@@ -93,6 +94,7 @@ export function UnitsModal({
       setShowAddForm(false);
       resetForm();
       await fetchUnits();
+      onStockChanged?.();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'เพิ่ม Unit ไม่สำเร็จ', 'error');
     } finally {
@@ -104,8 +106,9 @@ export function UnitsModal({
     setLoading(true);
     try {
       await updateUnit(item._id, unit._id, { status: newStatus }, actorEmail);
-      onToast('อัปเดตสถานะเรียบร้อยแล้ว', 'success');
+      onToast('อัปเดตสถานะและซิงก์สต็อกเรียบร้อยแล้ว', 'success');
       await fetchUnits();
+      onStockChanged?.();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'อัปเดตไม่สำเร็จ', 'error');
     } finally {
@@ -118,9 +121,10 @@ export function UnitsModal({
     setLoading(true);
     try {
       await deleteUnit(item._id, unit._id, actorEmail);
-      onToast('ลบ Unit เรียบร้อยแล้ว', 'success');
+      onToast('ลบ Unit และซิงก์สต็อกเรียบร้อยแล้ว', 'success');
       setExpandedQR(null);
       await fetchUnits();
+      onStockChanged?.();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'ลบไม่สำเร็จ', 'error');
     } finally {
@@ -129,6 +133,22 @@ export function UnitsModal({
   };
 
   const availableCount = units.filter((u) => u.status === 'available').length;
+  const stockOutOfSync =
+    units.length > 0 &&
+    (item.totalQuantity !== units.length || item.availableQuantity !== availableCount);
+
+  const handleSyncStock = async () => {
+    setLoading(true);
+    try {
+      await syncItemStockFromUnits(item._id);
+      onToast(`ซิงก์สต็อกเป็น ${availableCount}/${units.length} เรียบร้อย`, 'success');
+      onStockChanged?.();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'ซิงก์สต็อกไม่สำเร็จ', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleAutoGenerate = async () => {
     setLoading(true);
@@ -139,8 +159,10 @@ export function UnitsModal({
         item.totalQuantity,
         item.location ?? '',
       );
+      await syncItemStockFromUnits(item._id);
       onToast(`สร้าง QR Code อัตโนมัติ ${created} ชิ้นเรียบร้อย`, 'success');
-      fetchUnits();
+      await fetchUnits();
+      onStockChanged?.();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'สร้าง Units อัตโนมัติไม่สำเร็จ', 'error');
       setLoading(false);
@@ -255,6 +277,17 @@ export function UnitsModal({
             marginBottom: '16px',
           }}
         >
+          {stockOutOfSync && (
+            <button
+              type="button"
+              className="btn-sm btn-approve"
+              style={{ padding: '8px 14px', fontSize: '13px' }}
+              disabled={loading}
+              onClick={handleSyncStock}
+            >
+              ซิงก์สต็อก ({availableCount}/{units.length})
+            </button>
+          )}
           {units.length > 0 && (
             <button
               type="button"

@@ -32,6 +32,7 @@ export function InventoryPage({ items, userName, onSelectItem }: InventoryPagePr
 
   const visibleItems = filteredItems.slice(0, visibleCount);
   const hasMore = visibleItems.length < filteredItems.length;
+  const hasAnyThumb = visibleItems.some((item) => Boolean(sanitizeImageUrl(item.imageUrl)));
 
   const readyItems = items.filter((item) => item.availableQuantity > 0).length;
   const totalAvailableUnits = items.reduce((sum, item) => sum + item.availableQuantity, 0);
@@ -126,9 +127,27 @@ export function InventoryPage({ items, userName, onSelectItem }: InventoryPagePr
               const safeImg = sanitizeImageUrl(item.imageUrl);
               return (
                 <div key={item._id} className="item-card" onClick={() => onSelectItem(item._id)}>
-                  {safeImg && (
+                  {safeImg ? (
                     <img src={safeImg} alt={item.name} className="item-card-thumb" loading="lazy" />
-                  )}
+                  ) : hasAnyThumb ? (
+                    <div className="item-card-thumb item-card-thumb-placeholder" aria-hidden="true">
+                      <svg
+                        width="32"
+                        height="32"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                        <line x1="12" y1="22.08" x2="12" y2="12" />
+                      </svg>
+                      <span>ไม่มีรูปภาพ</span>
+                    </div>
+                  ) : null}
                   <div className="item-card-header">
                     <span className="item-category-badge">{getCategoryLabel(item.category)}</span>
                     <span

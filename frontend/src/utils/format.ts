@@ -212,3 +212,25 @@ export function parseItemsCsv(csvText: string): CsvImportItemRow[] {
   }
   return result;
 }
+
+export function parseSerialNumbers(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+export function computeStockFromUnits(units: Array<{ status: string }>): {
+  totalQuantity: number;
+  availableQuantity: number;
+} {
+  return {
+    totalQuantity: units.length,
+    availableQuantity: units.filter((u) => u.status === 'available').length,
+  };
+}
+
+export function compareUnitsBySerial(a: { serial: string }, b: { serial: string }): number {
+  return a.serial.localeCompare(b.serial, 'th', { numeric: true, sensitivity: 'base' });
+}
