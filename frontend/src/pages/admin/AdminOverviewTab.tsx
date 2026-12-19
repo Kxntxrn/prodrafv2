@@ -106,7 +106,7 @@ export function AdminOverviewTab({
         <div className="overview-kpi">
           <div className="overview-kpi-head">
             <span className="overview-kpi-label">รายการอุปกรณ์ทั้งหมด</span>
-            <span className="kpi-icon" aria-hidden="true">
+            <span className="kpi-icon sky" aria-hidden="true">
               <IconPackage size={15} />
             </span>
           </div>
@@ -115,7 +115,7 @@ export function AdminOverviewTab({
         <div className="overview-kpi">
           <div className="overview-kpi-head">
             <span className="overview-kpi-label">กำลังถูกยืมอยู่</span>
-            <span className="kpi-icon" aria-hidden="true">
+            <span className="kpi-icon amber" aria-hidden="true">
               <IconClock size={15} />
             </span>
           </div>
@@ -133,7 +133,7 @@ export function AdminOverviewTab({
         <div className="overview-kpi">
           <div className="overview-kpi-head">
             <span className="overview-kpi-label">คืนเรียบร้อยแล้ว</span>
-            <span className="kpi-icon" aria-hidden="true">
+            <span className="kpi-icon mint" aria-hidden="true">
               <IconCheckCircle size={15} />
             </span>
           </div>
@@ -235,7 +235,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="#18181b"
+                    stroke="#0066eb"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.borrowLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={-stockDistribution.availLen}
@@ -245,7 +245,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="#ef4444"
+                    stroke="#ff3b30"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.maintLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={-(stockDistribution.availLen + stockDistribution.borrowLen)}
@@ -280,12 +280,12 @@ export function AdminOverviewTab({
                 <strong className="font-mono">{stockDistribution.availablePieces}</strong>
               </div>
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: '#18181b' }} />
+                <span className="donut-dot" style={{ background: '#0066eb' }} />
                 <span>ถูกยืม / ไม่ว่าง</span>
                 <strong className="font-mono">{stockDistribution.borrowedPieces}</strong>
               </div>
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: '#ef4444' }} />
+                <span className="donut-dot" style={{ background: '#ff3b30' }} />
                 <span>รอซ่อมบำรุง</span>
                 <strong className="font-mono">{stockDistribution.maintenancePieces}</strong>
               </div>

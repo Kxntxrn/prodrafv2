@@ -1,9 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#18181B" />
+  <defs>
+    <linearGradient id="skyGlass" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38A0FF" />
+      <stop offset="55%" stop-color="#0066EB" />
+      <stop offset="100%" stop-color="#0052CC" />
+    </linearGradient>
+    <linearGradient id="rimHighlight" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65" />
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.28" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#skyGlass)" />
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="14.75" stroke="url(#rimHighlight)" stroke-width="1.5" />
   <g stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="14" y="14" width="14" height="14" rx="3" />
-    <rect x="36" y="14" width="14" height="14" rx="3" />
-    <rect x="14" y="36" width="14" height="14" rx="3" />
+    <rect x="14" y="14" width="14" height="14" rx="3.5" />
+    <rect x="36" y="14" width="14" height="14" rx="3.5" />
+    <rect x="14" y="36" width="14" height="14" rx="3.5" />
     <path d="M36 36h6v6h-6zM46 46h4v4h-4zM36 46h4v4h-4zM46 36h4v4h-4z" fill="#FFFFFF" stroke="none" />
   </g>
 </svg>

@@ -1,69 +1,91 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500;600&display=swap');
 
 :root {
-  --font-sans: 'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif;
+  --font-sans: 'IBM Plex Sans Thai', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'Source Code Pro', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* QRdiwa Monochrome Workspace (Light Mode — DESIGN.md) */
-  --bg-base: #fafafa;
-  --bg-surface: #ffffff;
-  --bg-surface-hover: #f4f4f5;
-  --bg-subtle: #f4f4f5;
-  --bg-card: #ffffff;
-  --bg-muted: #e4e4e7;
+  /* iOS 26/27 Liquid Glass — Apple Sky Blue (Light Mode) */
+  --bg-base: #eef4fb;
+  --bg-surface: rgba(255, 255, 255, 0.72);
+  --bg-surface-strong: rgba(255, 255, 255, 0.86);
+  --bg-surface-hover: rgba(255, 255, 255, 0.88);
+  --bg-subtle: rgba(255, 255, 255, 0.52);
+  --bg-card: rgba(255, 255, 255, 0.68);
+  --bg-muted: rgba(148, 163, 184, 0.16);
 
-  --color-ink: #09090b;
-  --color-ink-soft: #18181b;
+  /* Optical Glass Materials */
+  --glass-blur: blur(22px) saturate(185%);
+  --glass-blur-strong: blur(28px) saturate(200%);
+  --glass-border: rgba(255, 255, 255, 0.76);
+  --glass-border-subtle: rgba(15, 23, 42, 0.08);
+  --glass-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(0, 102, 235, 0.05),
+    0 10px 28px -10px rgba(15, 39, 74, 0.11), 0 2px 6px rgba(15, 39, 74, 0.04);
+  --glass-shadow-hover:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(0, 102, 235, 0.08),
+    0 16px 34px -10px rgba(0, 102, 235, 0.16), 0 4px 10px rgba(15, 39, 74, 0.05);
 
-  --color-primary: #18181b;
-  --color-primary-hover: #27272a;
-  --color-primary-light: #3f3f46;
-  --color-primary-dark: #27272a;
-  --color-primary-soft: #f4f4f5;
-  --color-primary-border: #d4d4d8;
-  --color-primary-glow: rgba(24, 24, 27, 0.12);
+  /* Apple Sky Blue Primary (WCAG AA >= 4.9:1 with white text) */
+  --color-ink: #0f172a;
+  --color-ink-soft: #1e293b;
 
-  --color-secondary: #52525b;
-  --color-secondary-light: #6f6f78;
+  --color-primary: #0066eb;
+  --color-primary-hover: #0055cc;
+  --color-primary-dark: #004bb5;
+  --color-primary-light: #2b95ff;
+  --color-primary-soft: rgba(0, 102, 235, 0.11);
+  --color-primary-border: rgba(0, 102, 235, 0.24);
+  --color-primary-glow: rgba(0, 102, 235, 0.2);
 
-  --color-text-primary: #09090b;
-  --color-text-secondary: #52525b;
-  --color-text-muted: #6f6f78;
+  --btn-primary-bg: linear-gradient(180deg, #248eff 0%, #0066eb 58%, #0056cc 100%);
+  --btn-primary-bg-hover: linear-gradient(180deg, #1a82f5 0%, #005ad4 58%, #004ab5 100%);
+  --btn-primary-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 18px -4px rgba(0, 102, 235, 0.42);
 
-  /* Semantic Status Colors (exclusively for tiny dots/quiet pills/alerts) */
-  --color-success: #065f46;
-  --color-success-bg: #ecfdf5;
-  --color-success-border: #a7f3d0;
+  --color-secondary: #475569;
+  --color-secondary-light: #64748b;
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+
+  /* iOS Luminous Frosted Semantic Tints */
+  --color-success: #047857;
+  --color-success-bg: rgba(16, 185, 129, 0.13);
+  --color-success-border: rgba(16, 185, 129, 0.26);
   --color-success-dot: #10b981;
-  --color-warning: #92400e;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-warning-dot: #f59e0b;
-  --color-danger: #991b1b;
-  --color-danger-bg: #fef2f2;
-  --color-danger-border: #fecaca;
-  --color-danger-dot: #ef4444;
-  --color-info: #1e40af;
-  --color-info-bg: #eff6ff;
-  --color-info-border: #bfdbfe;
 
-  /* Hairline Borders & Whisper-Quiet Elevation */
-  --border-color: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --border-focus: #18181b;
+  --color-warning: #b45309;
+  --color-warning-bg: rgba(255, 149, 0, 0.14);
+  --color-warning-border: rgba(255, 149, 0, 0.28);
+  --color-warning-dot: #ff9500;
 
-  --transition-fast: 120ms ease-out;
-  --transition-normal: 200ms cubic-bezier(0.2, 0, 0, 1);
+  --color-danger: #c81e1e;
+  --color-danger-bg: rgba(255, 59, 48, 0.12);
+  --color-danger-border: rgba(255, 59, 48, 0.24);
+  --color-danger-dot: #ff3b30;
 
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --color-info: #005cc5;
+  --color-info-bg: rgba(0, 102, 235, 0.11);
+  --color-info-border: rgba(0, 102, 235, 0.24);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 12px rgba(9, 9, 11, 0.06);
-  --shadow-lg: 0 14px 32px rgba(9, 9, 11, 0.12);
+  /* Hairlines & Smooth iOS Squircles */
+  --border-color: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --border-focus: #0066eb;
+
+  --transition-fast: 150ms ease-out;
+  --transition-normal: 260ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  --radius-xs: 10px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+
+  --shadow-sm: 0 2px 8px rgba(15, 39, 74, 0.05);
+  --shadow-md: 0 10px 26px -6px rgba(15, 39, 74, 0.12);
+  --shadow-lg: 0 22px 48px -12px rgba(15, 39, 74, 0.18);
 }
 
 * {
@@ -75,6 +97,12 @@
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-base);
+  background-image:
+    radial-gradient(at 10% 8%, rgba(56, 189, 248, 0.24) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(99, 102, 241, 0.13) 0px, transparent 44%),
+    radial-gradient(at 78% 86%, rgba(14, 165, 233, 0.16) 0px, transparent 48%),
+    radial-gradient(at 16% 88%, rgba(125, 211, 252, 0.22) 0px, transparent 46%);
+  background-attachment: fixed;
   color: var(--color-text-primary);
   min-height: 100vh;
   line-height: 1.5;
@@ -97,14 +125,14 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--bg-base);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: rgba(15, 39, 74, 0.18);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
+  background: rgba(0, 102, 235, 0.35);
 }
 
 a {
@@ -120,37 +148,33 @@ select {
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
 @keyframes skeletonPulse {
   0%,
   100% {
-    opacity: 1;
+    opacity: 0.92;
   }
   50% {
-    opacity: 0.48;
+    opacity: 0.5;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-
   dialog.modal-dialog,
   dialog.modal-dialog::backdrop,
   .top-popover {
     transition-duration: 0.1s !important;
   }
 
+  .item-card:hover {
+    transform: none !important;
+  }
+
   .action-popup-circle.loading {
-    animation-duration: 1.6s !important;
+    animation-duration: 1.8s !important;
     animation-iteration-count: infinite !important;
   }
 }
