@@ -59,6 +59,31 @@ jobs:
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QRCODEBORROWDIWA }}
         run: |
-          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
-          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx --yes firebase-tools deploy --only hosting --project qrcodeborrowdiwa --non-interactive
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const raw = (process.env.FIREBASE_SA || "").replace(/^\uFEFF/, "").trim();
+            const text = raw.startsWith("{")
+              ? raw
+              : Buffer.from(raw, "base64").toString("utf8").replace(/^\uFEFF/, "").trim();
+            let obj;
+            try {
+              obj = JSON.parse(text);
+            } catch {
+              console.error("::error::FIREBASE_SERVICE_ACCOUNT_QRCODEBORROWDIWA is not valid JSON (or base64 JSON). Copy the exact serviceAccountKey.json content into GitHub Secrets.");
+              process.exit(1);
+            }
+            const missing = [];
+            if (obj.type !== "service_account") missing.push("type");
+            if (obj.project_id !== "qrcodeborrowdiwa") missing.push("project_id");
+            if (!obj.client_email) missing.push("client_email");
+            if (!obj.private_key) missing.push("private_key");
+            if (missing.length > 0) {
+              console.error(`::error::FIREBASE_SERVICE_ACCOUNT_QRCODEBORROWDIWA failed field checks: ${missing.join(", ")}`);
+              process.exit(1);
+            }
+            fs.writeFileSync(path.join(process.env.RUNNER_TEMP, "sa.json"), JSON.stringify(obj), { mode: 0o600 });
+          '
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@latest deploy --only hosting --project qrcodeborrowdiwa --non-interactive
