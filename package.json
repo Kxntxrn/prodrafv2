@@ -18,6 +18,6 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
     "prettier": "^3.5.3",
-    "typescript-eslint": "^8.59.2"
+    "typescript-eslint": "^8.76.0"
   }
 }
