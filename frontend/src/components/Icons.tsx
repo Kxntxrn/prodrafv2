@@ -307,3 +307,85 @@ export function IconInbox(props: IconProps) {
     </Svg>
   );
 }
+
+export function IconUser(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </Svg>
+  );
+}
+
+export function IconChevronDown(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </Svg>
+  );
+}
+
+export function IconPrinter(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+      <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+      <rect x="6" y="14" width="12" height="8" rx="1" />
+    </Svg>
+  );
+}
+
+export function CategoryIllustration({
+  category,
+  size = 44,
+  className,
+}: {
+  category: string;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {category === 'device' ? (
+        <>
+          <path d="M8 16a3 3 0 0 1 3-3h5l2.5-3h11L32 13h5a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V16Z" />
+          <circle cx="24" cy="25" r="7" />
+          <circle cx="24" cy="25" r="3" />
+        </>
+      ) : category === 'tool' ? (
+        <>
+          <path d="M29 11l8 8-4 4-8-8 4-4ZM25 15L11 29l2 6 6 2 14-14M16 32l-4 4" />
+        </>
+      ) : category === 'book' ? (
+        <>
+          <path d="M10 10h11a3 3 0 0 1 3 3v26a2.5 2.5 0 0 0-2.5-2.5H10V10Z" />
+          <path d="M38 10H27a3 3 0 0 0-3 3v26a2.5 2.5 0 0 1 2.5-2.5H38V10Z" />
+          <path d="M14 17h6M14 22h5M28 17h6M28 22h5" />
+        </>
+      ) : category === 'equipment' ? (
+        <>
+          <rect x="8" y="16" width="32" height="16" rx="3" />
+          <circle cx="30" cy="24" r="5" />
+          <path d="M13 21h8M13 26h5M14 32v3M34 32v3" />
+        </>
+      ) : (
+        <>
+          <path d="M24 7 9 15.5v17L24 41l15-8.5v-17L24 7Z" />
+          <path d="m9 15.5 15 8.5 15-8.5" />
+          <path d="M24 24v17" />
+        </>
+      )}
+    </svg>
+  );
+}

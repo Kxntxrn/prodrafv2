@@ -1,14 +1,22 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import type { AppUser } from '../lib/db';
 import type { AppRoute } from '../utils/router';
 import {
   IconBell,
+  IconChevronDown,
   IconHistory,
   IconLogOut,
   IconPackage,
   IconQr,
   IconScan,
   IconShield,
+  IconUser,
   IconX,
 } from './Icons';
 
@@ -23,112 +31,358 @@ export interface AppNotification {
 interface NavbarProps {
   user: AppUser;
   photoURL?: string;
+  currentPage: AppRoute['page'];
   notifications: AppNotification[];
   onNavigate: (route: AppRoute) => void;
+  onOpenScanner: () => void;
   onOpenProfile: () => void;
   onLogout: () => void;
 }
 
-interface SidebarNavProps {
+interface MobileBottomNavProps {
   user: AppUser;
   currentPage: AppRoute['page'];
   onNavigate: (route: AppRoute) => void;
   onOpenScanner: () => void;
 }
 
+function positionPopoverFallback(trigger: HTMLElement | null, popover: HTMLElement | null) {
+  if (!trigger || !popover) return;
+  if (typeof CSS !== 'undefined' && CSS.supports?.('position-area', 'block-end')) return;
+  const triggerRect = trigger.getBoundingClientRect();
+  const popRect = popover.getBoundingClientRect();
+  const width = popRect.width || 240;
+  const minLeft = 12;
+  const maxLeft = Math.max(minLeft, window.innerWidth - width - 12);
+  const desiredLeft = triggerRect.right - width;
+  const left = Math.min(Math.max(desiredLeft, minLeft), maxLeft);
+  const top = Math.min(triggerRect.bottom + 6, Math.max(12, window.innerHeight - 120));
+  popover.style.left = `${left}px`;
+  popover.style.top = `${top}px`;
+}
+
+function safeHidePopover(popover: HTMLElement | null) {
+  if (!popover) return;
+  if (typeof popover.hidePopover === 'function') {
+    try {
+      if (popover.matches(':popover-open')) {
+        popover.hidePopover();
+      }
+    } catch {
+      // Ignore if already hidden or unsupported
+    }
+  }
+}
+
 export function Navbar({
   user,
   photoURL,
+  currentPage,
   notifications,
   onNavigate,
+  onOpenScanner,
   onOpenProfile,
   onLogout,
 }: NavbarProps) {
-  const [showNotif, setShowNotif] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [popoverSupported] = useState(() =>
+    typeof HTMLElement !== 'undefined' ? Object.hasOwn(HTMLElement.prototype, 'popover') : true,
+  );
 
+  const notifTriggerRef = useRef<HTMLButtonElement>(null);
+  const notifPopoverRef = useRef<HTMLDivElement>(null);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const profilePopoverRef = useRef<HTMLDivElement>(null);
+  const profileMenuGroupRef = useRef<HTMLDivElement>(null);
+  const enterMenuOnOpenRef = useRef(false);
+
+  const isInventory = currentPage === 'inventory' || currentPage === 'item-detail';
+
+  const navItems: Array<{
+    key: string;
+    label: string;
+    active: boolean;
+    route: AppRoute;
+  }> = [
+    {
+      key: 'inventory',
+      label: 'คลังอุปกรณ์',
+      active: isInventory,
+      route: { page: 'inventory' },
+    },
+    {
+      key: 'my-borrowings',
+      label: 'ประวัติของฉัน',
+      active: currentPage === 'my-borrowings',
+      route: { page: 'my-borrowings' },
+    },
+  ];
+
+  if (user.role === 'admin') {
+    navItems.push({
+      key: 'admin',
+      label: 'แดชบอร์ดแอดมิน',
+      active: currentPage === 'admin',
+      route: { page: 'admin' },
+    });
+  }
+
+  // Wire progressive enhancement: focusgroup attribute + keyboard fallback for menu items
   useEffect(() => {
-    if (!showNotif) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowNotif(false);
+    const group = profileMenuGroupRef.current;
+    if (!group) return;
+    group.setAttribute('focusgroup', 'menu nomemory');
+
+    if ('focusGroup' in HTMLElement.prototype) return;
+
+    group.setAttribute('role', 'menu');
+    group.querySelectorAll('button:not([role])').forEach((item) => {
+      item.setAttribute('role', 'menuitem');
+    });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      const items = [...group.querySelectorAll<HTMLButtonElement>('button')].filter(
+        (item) => !item.disabled && item.getAttribute('aria-disabled') !== 'true',
+      );
+      if (items.length === 0) return;
+      const current = items.indexOf(document.activeElement as HTMLButtonElement);
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? items.length - 1
+            : current < 0
+              ? event.key === 'ArrowUp'
+                ? items.length - 1
+                : 0
+              : (current + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
+      event.preventDefault();
+      event.stopPropagation();
+      items[next]?.focus({ preventScroll: true });
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showNotif]);
+
+    group.addEventListener('keydown', onKeyDown);
+    return () => group.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Keep aria-expanded and JS fallback coordinates synced with native popover toggle events
+  useEffect(() => {
+    if (!popoverSupported) return;
+    const notifEl = notifPopoverRef.current;
+    const profileEl = profilePopoverRef.current;
+
+    const onNotifToggle = (e: Event) => {
+      const open = (e as ToggleEvent).newState === 'open';
+      setNotifOpen(open);
+      if (open) {
+        safeHidePopover(profileEl);
+        positionPopoverFallback(notifTriggerRef.current, notifEl);
+      }
+    };
+
+    const onProfileToggle = (e: Event) => {
+      const open = (e as ToggleEvent).newState === 'open';
+      setProfileOpen(open);
+      if (open) {
+        safeHidePopover(notifEl);
+        positionPopoverFallback(profileTriggerRef.current, profileEl);
+        if (enterMenuOnOpenRef.current) {
+          enterMenuOnOpenRef.current = false;
+          const firstItem = profileMenuGroupRef.current?.querySelector<HTMLButtonElement>('button');
+          firstItem?.focus({ preventScroll: true });
+        }
+      } else {
+        enterMenuOnOpenRef.current = false;
+      }
+    };
+
+    notifEl?.addEventListener('toggle', onNotifToggle);
+    profileEl?.addEventListener('toggle', onProfileToggle);
+    return () => {
+      notifEl?.removeEventListener('toggle', onNotifToggle);
+      profileEl?.removeEventListener('toggle', onProfileToggle);
+    };
+  }, [popoverSupported]);
+
+  // Fallback dismiss handling for browsers without native Popover API
+  useEffect(() => {
+    if (popoverSupported || (!notifOpen && !profileOpen)) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        notifOpen &&
+        !notifPopoverRef.current?.contains(target) &&
+        !notifTriggerRef.current?.contains(target)
+      ) {
+        setNotifOpen(false);
+      }
+      if (
+        profileOpen &&
+        !profilePopoverRef.current?.contains(target) &&
+        !profileTriggerRef.current?.contains(target)
+      ) {
+        setProfileOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (profileOpen) {
+          setProfileOpen(false);
+          profileTriggerRef.current?.focus();
+        }
+        if (notifOpen) {
+          setNotifOpen(false);
+          notifTriggerRef.current?.focus();
+        }
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [popoverSupported, notifOpen, profileOpen]);
+
+  const closeNotif = () => {
+    if (popoverSupported) safeHidePopover(notifPopoverRef.current);
+    else setNotifOpen(false);
+  };
+
+  const closeProfile = () => {
+    if (popoverSupported) safeHidePopover(profilePopoverRef.current);
+    else setProfileOpen(false);
+  };
+
+  const handleProfileTriggerKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (profileOpen) {
+        profileMenuGroupRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+        return;
+      }
+      enterMenuOnOpenRef.current = true;
+      if (popoverSupported) {
+        profileTriggerRef.current?.click();
+      } else {
+        setProfileOpen(true);
+        setNotifOpen(false);
+        requestAnimationFrame(() => {
+          positionPopoverFallback(profileTriggerRef.current, profilePopoverRef.current);
+          profileMenuGroupRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+        });
+      }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      if (!profileOpen) {
+        enterMenuOnOpenRef.current = true;
+      }
+    }
+  };
+
+  const handleFallbackToggle = (kind: 'notif' | 'profile') => {
+    if (popoverSupported) return;
+    if (kind === 'notif') {
+      setNotifOpen((prev) => {
+        const next = !prev;
+        if (next) {
+          setProfileOpen(false);
+          requestAnimationFrame(() =>
+            positionPopoverFallback(notifTriggerRef.current, notifPopoverRef.current),
+          );
+        }
+        return next;
+      });
+    } else {
+      setProfileOpen((prev) => {
+        const next = !prev;
+        if (next) {
+          setNotifOpen(false);
+          requestAnimationFrame(() =>
+            positionPopoverFallback(profileTriggerRef.current, profilePopoverRef.current),
+          );
+        }
+        return next;
+      });
+    }
+  };
 
   return (
-    <>
-      <header className="navbar">
-        <div className="navbar-container">
+    <header className="navbar">
+      <div className="navbar-container">
+        <div className="nav-left">
           <button
             type="button"
             className="nav-brand"
             onClick={() => onNavigate({ page: 'inventory' })}
           >
             <span className="nav-brand-icon" aria-hidden="true">
-              <IconQr size={17} />
+              <IconQr size={16} />
             </span>
-            <span>
-              QR<span className="nav-brand-highlight">diwa</span>
-            </span>
+            <span>QRdiwa</span>
           </button>
 
-          <div className="nav-user-actions">
-            <button
-              type="button"
-              className="notif-btn"
-              aria-label="การแจ้งเตือน"
-              aria-expanded={showNotif}
-              onClick={() => setShowNotif((v) => !v)}
-            >
-              <IconBell size={17} />
-              {notifications.length > 0 && (
-                <span className="notif-badge">{notifications.length}</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className="user-avatar-wrap"
-              title={`${user.displayName} (${user.email}) — คลิกเพื่อแก้ไขโปรไฟล์`}
-              aria-label="แก้ไขโปรไฟล์"
-              onClick={onOpenProfile}
-            >
-              {photoURL ? (
-                <img
-                  src={photoURL}
-                  alt={user.displayName}
-                  className="user-avatar"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div className="user-avatar">{user.displayName.charAt(0).toUpperCase()}</div>
-              )}
-              {user.role === 'admin' && <span className="user-role-dot" title="Admin" />}
-            </button>
-
-            <button type="button" className="logout-btn" onClick={onLogout} aria-label="ออกจากระบบ">
-              <IconLogOut size={15} />
-              <span className="logout-label">ออกจากระบบ</span>
-            </button>
-          </div>
+          <nav className="desktop-nav" aria-label="เมนูหลัก">
+            {navItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                className={`desktop-nav-link ${item.active ? 'active' : ''}`}
+                aria-current={item.active ? 'page' : undefined}
+                onClick={() => onNavigate(item.route)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
         </div>
-      </header>
 
-      {/* Rendered outside <header> so backdrop-filter does not trap fixed positioning on mobile */}
-      {showNotif && (
-        <>
-          <div className="notif-backdrop" onClick={() => setShowNotif(false)} aria-hidden="true" />
-          <div className="notif-popover" role="dialog" aria-label="การแจ้งเตือน">
+        <div className="nav-user-actions">
+          <button type="button" className="nav-scan-btn" onClick={onOpenScanner}>
+            <IconScan size={16} />
+            <span>สแกน QR ยืม-คืน</span>
+          </button>
+
+          <span className="nav-divider" aria-hidden="true" />
+
+          <button
+            ref={notifTriggerRef}
+            id="notif-trigger"
+            type="button"
+            className="notif-btn"
+            popoverTarget={popoverSupported ? 'notif-popover' : undefined}
+            aria-label={
+              notifications.length > 0
+                ? `การแจ้งเตือน ${notifications.length} รายการ`
+                : 'การแจ้งเตือน'
+            }
+            aria-expanded={notifOpen}
+            onClick={() => handleFallbackToggle('notif')}
+          >
+            <IconBell size={18} />
+            {notifications.length > 0 && (
+              <span className="notif-badge tabular-nums">{notifications.length}</span>
+            )}
+          </button>
+          <div
+            ref={notifPopoverRef}
+            id="notif-popover"
+            popover={popoverSupported ? 'auto' : undefined}
+            data-fallback-open={!popoverSupported && notifOpen ? 'true' : undefined}
+            className="top-popover notif-popover"
+            aria-label="การแจ้งเตือน"
+          >
             <div className="notif-popover-header">
-              <strong>การแจ้งเตือน ({notifications.length})</strong>
+              <strong className="tabular-nums">การแจ้งเตือน ({notifications.length})</strong>
               <button
                 type="button"
                 className="close-btn"
                 aria-label="ปิด"
                 style={{ width: '28px', height: '28px' }}
-                onClick={() => setShowNotif(false)}
+                onClick={closeNotif}
               >
-                <IconX size={16} />
+                <IconX size={15} />
               </button>
             </div>
             {notifications.length === 0 ? (
@@ -141,7 +395,7 @@ export function Navbar({
                     type="button"
                     className={`notif-item ${n.severity}`}
                     onClick={() => {
-                      setShowNotif(false);
+                      closeNotif();
                       onNavigate(n.route);
                     }}
                   >
@@ -152,19 +406,92 @@ export function Navbar({
               </div>
             )}
           </div>
-        </>
-      )}
-    </>
+
+          <button
+            ref={profileTriggerRef}
+            id="profile-menu-trigger"
+            type="button"
+            className="profile-trigger"
+            popoverTarget={popoverSupported ? 'profile-menu' : undefined}
+            aria-haspopup="menu"
+            aria-expanded={profileOpen}
+            aria-label="เมนูบัญชีผู้ใช้"
+            onKeyDown={handleProfileTriggerKeyDown}
+            onClick={() => handleFallbackToggle('profile')}
+          >
+            {photoURL ? (
+              <img src={photoURL} alt="" className="user-avatar" referrerPolicy="no-referrer" />
+            ) : (
+              <span className="user-avatar" aria-hidden="true">
+                {user.displayName.charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="profile-trigger-name">{user.displayName}</span>
+            <IconChevronDown size={14} className="profile-trigger-chevron" />
+          </button>
+          <div
+            ref={profilePopoverRef}
+            id="profile-menu"
+            popover={popoverSupported ? 'auto' : undefined}
+            data-fallback-open={!popoverSupported && profileOpen ? 'true' : undefined}
+            className="top-popover profile-popover"
+          >
+            <div className="profile-menu-header">
+              <div className="profile-menu-name-row">
+                <span className="profile-menu-name">{user.displayName}</span>
+                {user.role === 'admin' && <span className="profile-role-badge">ผู้ดูแลระบบ</span>}
+              </div>
+              <div className="profile-menu-email">{user.email}</div>
+            </div>
+            <hr aria-hidden="true" className="menu-separator" />
+            <div
+              ref={profileMenuGroupRef}
+              className="profile-menu-group"
+              aria-labelledby="profile-menu-trigger"
+            >
+              <button
+                type="button"
+                className="profile-menu-item"
+                onClick={() => {
+                  closeProfile();
+                  onOpenProfile();
+                }}
+              >
+                <IconUser size={15} />
+                <span>แก้ไขโปรไฟล์</span>
+              </button>
+              <hr aria-hidden="true" className="menu-separator" />
+              <button
+                type="button"
+                className="profile-menu-item danger"
+                onClick={() => {
+                  closeProfile();
+                  onLogout();
+                }}
+              >
+                <IconLogOut size={15} />
+                <span>ออกจากระบบ</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
   );
 }
 
-export function SidebarNav({ user, currentPage, onNavigate, onOpenScanner }: SidebarNavProps) {
+export function MobileBottomNav({
+  user,
+  currentPage,
+  onNavigate,
+  onOpenScanner,
+}: MobileBottomNavProps) {
   const isInventory = currentPage === 'inventory' || currentPage === 'item-detail';
+  const isAdmin = user.role === 'admin';
 
-  const navItems: Array<{
+  const tabs: Array<{
     key: string;
     label: string;
-    shortLabel: string;
     active: boolean;
     route: AppRoute;
     icon: ReactNode;
@@ -172,68 +499,35 @@ export function SidebarNav({ user, currentPage, onNavigate, onOpenScanner }: Sid
     {
       key: 'inventory',
       label: 'คลังอุปกรณ์',
-      shortLabel: 'คลัง',
       active: isInventory,
       route: { page: 'inventory' },
-      icon: <IconPackage size={18} />,
+      icon: <IconPackage size={20} />,
     },
     {
       key: 'my-borrowings',
       label: 'ประวัติของฉัน',
-      shortLabel: 'ประวัติ',
       active: currentPage === 'my-borrowings',
       route: { page: 'my-borrowings' },
-      icon: <IconHistory size={18} />,
+      icon: <IconHistory size={20} />,
     },
   ];
 
-  if (user.role === 'admin') {
-    navItems.push({
-      key: 'admin',
-      label: 'แดชบอร์ดแอดมิน',
-      shortLabel: 'แอดมิน',
-      active: currentPage === 'admin',
-      route: { page: 'admin' },
-      icon: <IconShield size={18} />,
-    });
-  }
-
   return (
-    <>
-      <aside className="sidebar" aria-label="เมนูหลัก">
-        {navItems.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            className={`sidebar-btn ${item.active ? 'active' : ''}`}
-            onClick={() => onNavigate(item.route)}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
+    <nav
+      className={`mobile-bottom-nav ${isAdmin ? 'cols-4' : 'cols-3'}`}
+      aria-label="เมนูหลักบนมือถือ"
+    >
+      <button
+        type="button"
+        className={`mobile-tab-btn ${tabs[0].active ? 'active' : ''}`}
+        aria-current={tabs[0].active ? 'page' : undefined}
+        onClick={() => onNavigate(tabs[0].route)}
+      >
+        {tabs[0].icon}
+        <span>{tabs[0].label}</span>
+      </button>
 
-        <div className="sidebar-divider">
-          <button type="button" className="sidebar-btn scan-btn" onClick={onOpenScanner}>
-            <IconScan size={17} />
-            <span>สแกน QR ยืม-คืน</span>
-          </button>
-        </div>
-      </aside>
-
-      <nav className="mobile-bottom-nav" aria-label="เมนูหลักบนมือถือ">
-        {navItems.slice(0, 1).map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            className={`mobile-tab-btn ${item.active ? 'active' : ''}`}
-            onClick={() => onNavigate(item.route)}
-          >
-            {item.icon}
-            <span>{item.shortLabel}</span>
-          </button>
-        ))}
-
+      <div className="mobile-scan-slot">
         <button
           type="button"
           className="mobile-tab-btn scan-cta"
@@ -241,21 +535,31 @@ export function SidebarNav({ user, currentPage, onNavigate, onOpenScanner }: Sid
           onClick={onOpenScanner}
         >
           <IconScan size={20} />
-          <span>สแกน</span>
+          <span>สแกน QR</span>
         </button>
+      </div>
 
-        {navItems.slice(1).map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            className={`mobile-tab-btn ${item.active ? 'active' : ''}`}
-            onClick={() => onNavigate(item.route)}
-          >
-            {item.icon}
-            <span>{item.shortLabel}</span>
-          </button>
-        ))}
-      </nav>
-    </>
+      <button
+        type="button"
+        className={`mobile-tab-btn ${tabs[1].active ? 'active' : ''}`}
+        aria-current={tabs[1].active ? 'page' : undefined}
+        onClick={() => onNavigate(tabs[1].route)}
+      >
+        {tabs[1].icon}
+        <span>{tabs[1].label}</span>
+      </button>
+
+      {isAdmin && (
+        <button
+          type="button"
+          className={`mobile-tab-btn ${currentPage === 'admin' ? 'active' : ''}`}
+          aria-current={currentPage === 'admin' ? 'page' : undefined}
+          onClick={() => onNavigate({ page: 'admin' })}
+        >
+          <IconShield size={20} />
+          <span>แอดมิน</span>
+        </button>
+      )}
+    </nav>
   );
 }

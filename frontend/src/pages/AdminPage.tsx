@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useState } from 'react';
 import {
   IconBarChart,
   IconDownload,
@@ -13,6 +13,7 @@ import {
   IconUpload,
   IconX,
 } from '../components/Icons';
+import { ModalDialog } from '../components/ModalDialog';
 import type { AuditLog, Borrowing, Item, Unit } from '../lib/db';
 import {
   completeUnitMaintenance,
@@ -79,6 +80,7 @@ export function AdminPage({
   onRefresh,
   onToast,
 }: AdminPageProps) {
+  const scanTitleId = useId();
   const [adminTab, setAdminTab] = useState<'overview' | 'requests' | 'inventory' | 'logs'>(
     'overview',
   );
@@ -103,15 +105,6 @@ export function AdminPage({
       active = false;
     };
   }, [items]);
-
-  useEffect(() => {
-    if (!scanResult) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setScanResult(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [scanResult]);
 
   const handleRestoreMaintenanceUnit = async (unit: Unit & { itemName: string }) => {
     setRestoringUnitId(unit._id);
@@ -322,173 +315,172 @@ export function AdminPage({
       )}
 
       {scanResult && (
-        <div
-          className="modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label="ผลการสแกน QR Code"
+        <ModalDialog
+          open
+          onClose={() => setScanResult(null)}
+          ariaLabelledBy={scanTitleId}
+          maxWidth="420px"
         >
-          <div className="modal-content" style={{ maxWidth: '420px' }}>
-            <div className="modal-header">
-              <h3 className="modal-title">
-                <IconQr size={17} />
-                <span>ผลการสแกน QR Code</span>
-              </h3>
-              <button
-                type="button"
-                className="close-btn"
-                aria-label="ปิด"
-                onClick={() => setScanResult(null)}
-              >
-                <IconX size={18} />
-              </button>
-            </div>
+          <div className="modal-header">
+            <h1 id={scanTitleId} className="modal-title">
+              <IconQr size={17} />
+              <span>ผลการสแกน QR Code</span>
+            </h1>
+            <button
+              type="button"
+              className="close-btn"
+              aria-label="ปิด"
+              onClick={() => setScanResult(null)}
+            >
+              <IconX size={18} />
+            </button>
+          </div>
 
-            {scanResult.loading ? (
+          {scanResult.loading ? (
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '24px',
+                color: 'var(--color-text-secondary)',
+              }}
+            >
+              กำลังโหลดข้อมูล unit...
+            </div>
+          ) : scanResult.unit ? (
+            <div style={{ padding: '4px 0' }}>
               <div
                 style={{
-                  textAlign: 'center',
-                  padding: '24px',
-                  color: 'var(--color-primary-light)',
+                  padding: '16px',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '10px',
+                  marginBottom: '16px',
                 }}
               >
-                กำลังโหลดข้อมูล unit...
-              </div>
-            ) : scanResult.unit ? (
-              <div style={{ padding: '4px 0' }}>
                 <div
+                  className="font-mono"
                   style={{
-                    padding: '16px',
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '10px',
-                    marginBottom: '16px',
+                    fontSize: '17px',
+                    fontWeight: 600,
+                    color: 'var(--color-text-primary)',
                   }}
                 >
-                  <div
-                    style={{
-                      fontSize: '18px',
-                      fontWeight: 700,
-                      color: 'var(--color-text-primary)',
-                    }}
-                  >
-                    {scanResult.unit.serial}
-                  </div>
+                  {scanResult.unit.serial}
+                </div>
+                <div
+                  className="inline-icon"
+                  style={{
+                    fontSize: '13.5px',
+                    color: 'var(--color-text-secondary)',
+                    marginTop: '4px',
+                  }}
+                >
+                  <IconPackage size={14} />
+                  <span>{scanResult.itemName}</span>
+                </div>
+                {scanResult.unit.location && (
                   <div
                     className="inline-icon"
                     style={{
-                      fontSize: '13.5px',
+                      fontSize: '13px',
                       color: 'var(--color-text-secondary)',
-                      marginTop: '4px',
+                      marginTop: '2px',
                     }}
                   >
-                    <IconPackage size={14} />
-                    <span>{scanResult.itemName}</span>
-                  </div>
-                  {scanResult.unit.location && (
-                    <div
-                      className="inline-icon"
-                      style={{
-                        fontSize: '13px',
-                        color: 'var(--color-text-secondary)',
-                        marginTop: '2px',
-                      }}
-                    >
-                      <IconMapPin size={13} />
-                      <span>{scanResult.unit.location}</span>
-                    </div>
-                  )}
-                  <div style={{ marginTop: '10px' }}>
-                    <span
-                      className={
-                        scanResult.unit.status === 'available'
-                          ? 'status-badge available'
-                          : scanResult.unit.status === 'lost'
-                            ? 'status-badge unavailable'
-                            : 'status-badge maintenance'
-                      }
-                    >
-                      <span className="status-dot" aria-hidden="true" />
-                      {STATUS_LABEL[scanResult.unit.status]}
-                    </span>
-                  </div>
-                </div>
-
-                {scanMatchingBorrowings.length > 0 && (
-                  <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label">ผูกกับใบคำขอยืม</label>
-                    <select
-                      className="form-input"
-                      value={selectedBorrowingId}
-                      onChange={(e) => setSelectedBorrowingId(e.target.value)}
-                    >
-                      {scanMatchingBorrowings.map((b) => (
-                        <option key={b._id} value={b._id}>
-                          {typeof b.userId === 'object' ? b.userId.displayName : b.firebaseUid} (
-                          {b.status})
-                        </option>
-                      ))}
-                      <option value="">ไม่ผูกใบยืม (ปรับเฉพาะ Unit + สต็อก)</option>
-                    </select>
+                    <IconMapPin size={13} />
+                    <span>{scanResult.unit.location}</span>
                   </div>
                 )}
-
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  {scanResult.unit.status === 'available' && (
-                    <button
-                      type="button"
-                      className="btn-sm btn-approve"
-                      disabled={updatingScanUnit}
-                      onClick={() => handleQuickUnitAction('checkout')}
-                    >
-                      <IconUpload size={14} />
-                      <span>บันทึกรับของ</span>
-                    </button>
-                  )}
-                  {scanResult.unit.status === 'borrowed' && (
-                    <button
-                      type="button"
-                      className="btn-sm btn-approve"
-                      disabled={updatingScanUnit}
-                      onClick={() => handleQuickUnitAction('return')}
-                    >
-                      <IconDownload size={14} />
-                      <span>บันทึกคืนของ</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-sm btn-edit"
-                    onClick={() => {
-                      const item = items.find((i) => i._id === scanResult.raw.itemId);
-                      if (item) setSelectedItemForUnits(item);
-                      setScanResult(null);
-                    }}
+                <div style={{ marginTop: '10px' }}>
+                  <span
+                    className={
+                      scanResult.unit.status === 'available'
+                        ? 'status-badge available'
+                        : scanResult.unit.status === 'lost'
+                          ? 'status-badge unavailable'
+                          : 'status-badge maintenance'
+                    }
                   >
-                    <IconTag size={14} />
-                    <span>จัดการ Units</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-sm btn-edit"
-                    onClick={() => setScanResult(null)}
-                  >
-                    ปิด
-                  </button>
+                    <span className="status-dot" aria-hidden="true" />
+                    {STATUS_LABEL[scanResult.unit.status]}
+                  </span>
                 </div>
               </div>
-            ) : (
-              <div style={{ padding: '16px', color: 'var(--color-text-secondary)' }}>
-                <p>ไม่พบ Unit ที่ตรงกับ QR Code นี้ในระบบ</p>
-                <p style={{ fontSize: '12px', marginTop: '8px', fontFamily: 'monospace' }}>
-                  itemId: {scanResult.raw.itemId}
-                  <br />
-                  unitId: {scanResult.raw.unitId}
-                </p>
+
+              {scanMatchingBorrowings.length > 0 && (
+                <div className="form-group" style={{ marginBottom: '12px' }}>
+                  <label className="form-label">ผูกกับใบคำขอยืม</label>
+                  <select
+                    className="form-input"
+                    value={selectedBorrowingId}
+                    onChange={(e) => setSelectedBorrowingId(e.target.value)}
+                  >
+                    {scanMatchingBorrowings.map((b) => (
+                      <option key={b._id} value={b._id}>
+                        {typeof b.userId === 'object' ? b.userId.displayName : b.firebaseUid} (
+                        {b.status})
+                      </option>
+                    ))}
+                    <option value="">ไม่ผูกใบยืม (ปรับเฉพาะ Unit + สต็อก)</option>
+                  </select>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {scanResult.unit.status === 'available' && (
+                  <button
+                    type="button"
+                    className="btn-sm btn-approve"
+                    disabled={updatingScanUnit}
+                    onClick={() => handleQuickUnitAction('checkout')}
+                  >
+                    <IconUpload size={14} />
+                    <span>บันทึกรับของ</span>
+                  </button>
+                )}
+                {scanResult.unit.status === 'borrowed' && (
+                  <button
+                    type="button"
+                    className="btn-sm btn-approve"
+                    disabled={updatingScanUnit}
+                    onClick={() => handleQuickUnitAction('return')}
+                  >
+                    <IconDownload size={14} />
+                    <span>บันทึกคืนของ</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-sm btn-edit"
+                  onClick={() => {
+                    const item = items.find((i) => i._id === scanResult.raw.itemId);
+                    if (item) setSelectedItemForUnits(item);
+                    setScanResult(null);
+                  }}
+                >
+                  <IconTag size={14} />
+                  <span>จัดการ Units</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-sm btn-edit"
+                  onClick={() => setScanResult(null)}
+                >
+                  ปิด
+                </button>
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          ) : (
+            <div style={{ padding: '16px', color: 'var(--color-text-secondary)' }}>
+              <p>ไม่พบ Unit ที่ตรงกับ QR Code นี้ในระบบ</p>
+              <p className="font-mono" style={{ fontSize: '12px', marginTop: '8px' }}>
+                itemId: {scanResult.raw.itemId}
+                <br />
+                unitId: {scanResult.raw.unitId}
+              </p>
+            </div>
+          )}
+        </ModalDialog>
       )}
     </div>
   );

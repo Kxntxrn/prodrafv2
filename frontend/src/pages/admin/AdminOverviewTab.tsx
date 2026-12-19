@@ -106,20 +106,20 @@ export function AdminOverviewTab({
         <div className="overview-kpi">
           <div className="overview-kpi-head">
             <span className="overview-kpi-label">รายการอุปกรณ์ทั้งหมด</span>
-            <span className="kpi-icon mint" aria-hidden="true">
+            <span className="kpi-icon" aria-hidden="true">
               <IconPackage size={15} />
             </span>
           </div>
-          <div className="overview-kpi-value">{items.length}</div>
+          <div className="overview-kpi-value tabular-nums">{items.length}</div>
         </div>
         <div className="overview-kpi">
           <div className="overview-kpi-head">
             <span className="overview-kpi-label">กำลังถูกยืมอยู่</span>
-            <span className="kpi-icon amber" aria-hidden="true">
+            <span className="kpi-icon" aria-hidden="true">
               <IconClock size={15} />
             </span>
           </div>
-          <div className="overview-kpi-value">{activeBorrowCount}</div>
+          <div className="overview-kpi-value tabular-nums">{activeBorrowCount}</div>
         </div>
         <div className="overview-kpi">
           <div className="overview-kpi-head">
@@ -128,16 +128,16 @@ export function AdminOverviewTab({
               <IconAlertTriangle size={15} />
             </span>
           </div>
-          <div className="overview-kpi-value">{overdueCount}</div>
+          <div className="overview-kpi-value tabular-nums">{overdueCount}</div>
         </div>
         <div className="overview-kpi">
           <div className="overview-kpi-head">
             <span className="overview-kpi-label">คืนเรียบร้อยแล้ว</span>
-            <span className="kpi-icon sky" aria-hidden="true">
+            <span className="kpi-icon" aria-hidden="true">
               <IconCheckCircle size={15} />
             </span>
           </div>
-          <div className="overview-kpi-value">{returnedCount}</div>
+          <div className="overview-kpi-value tabular-nums">{returnedCount}</div>
         </div>
       </div>
 
@@ -225,7 +225,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="#15803d"
+                    stroke="#10b981"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.availLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={0}
@@ -235,7 +235,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="#d97706"
+                    stroke="#18181b"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.borrowLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={-stockDistribution.availLen}
@@ -245,7 +245,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="#dc2626"
+                    stroke="#ef4444"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.maintLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={-(stockDistribution.availLen + stockDistribution.borrowLen)}
@@ -275,19 +275,19 @@ export function AdminOverviewTab({
 
             <div className="donut-legend">
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: '#15803d' }} />
+                <span className="donut-dot" style={{ background: '#10b981' }} />
                 <span>พร้อมให้ยืม</span>
-                <strong>{stockDistribution.availablePieces}</strong>
+                <strong className="font-mono">{stockDistribution.availablePieces}</strong>
               </div>
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: '#d97706' }} />
+                <span className="donut-dot" style={{ background: '#18181b' }} />
                 <span>ถูกยืม / ไม่ว่าง</span>
-                <strong>{stockDistribution.borrowedPieces}</strong>
+                <strong className="font-mono">{stockDistribution.borrowedPieces}</strong>
               </div>
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: '#dc2626' }} />
+                <span className="donut-dot" style={{ background: '#ef4444' }} />
                 <span>รอซ่อมบำรุง</span>
-                <strong>{stockDistribution.maintenancePieces}</strong>
+                <strong className="font-mono">{stockDistribution.maintenancePieces}</strong>
               </div>
             </div>
           </div>
@@ -336,7 +336,10 @@ export function AdminOverviewTab({
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span className={getStatusClass(eff)}>{getStatusText(eff, days)}</span>
+                        <span className={getStatusClass(eff)}>
+                          <span className="status-dot" aria-hidden="true" />
+                          {getStatusText(eff, days)}
+                        </span>
                         <button
                           type="button"
                           className="btn-sm btn-approve"
@@ -362,7 +365,9 @@ export function AdminOverviewTab({
                 {maintenanceUnits.map((u) => (
                   <div key={u._id} className="overview-row">
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: '14px' }}>{u.serial}</div>
+                      <div className="font-mono" style={{ fontWeight: 600, fontSize: '13.5px' }}>
+                        {u.serial}
+                      </div>
                       <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
                         {u.itemName}
                         {u.location ? ` · ${u.location}` : ''}
@@ -393,7 +398,7 @@ export function AdminOverviewTab({
                 {topBorrowedItems.map((entry) => (
                   <div key={entry.name} className="overview-row">
                     <span style={{ fontWeight: 500, fontSize: '14px' }}>{entry.name}</span>
-                    <span className="status-badge available">{entry.count} ครั้ง</span>
+                    <span className="item-category-badge font-mono">{entry.count} ครั้ง</span>
                   </div>
                 ))}
               </div>

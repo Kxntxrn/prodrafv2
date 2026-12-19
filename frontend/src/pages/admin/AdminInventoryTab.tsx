@@ -175,7 +175,7 @@ export function AdminInventoryTab({
                   </div>
                 </td>
                 <td>{getCategoryLabel(item.category)}</td>
-                <td>
+                <td className="font-mono">
                   <span style={{ fontWeight: 600 }}>{item.availableQuantity}</span> /{' '}
                   {item.totalQuantity} {item.unit}
                 </td>
@@ -190,6 +190,7 @@ export function AdminInventoryTab({
                           : 'status-badge unavailable'
                     }
                   >
+                    <span className="status-dot" aria-hidden="true" />
                     {item.status === 'active'
                       ? 'ใช้งานปกติ'
                       : item.status === 'maintenance'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import {
   listUnits,
@@ -14,7 +14,17 @@ import {
 } from '../lib/db';
 import { escapeHtml } from '../utils/format';
 import { ConfirmModal } from './ConfirmModal';
-import { IconQr, IconTag, IconX } from './Icons';
+import {
+  IconCheck,
+  IconFileText,
+  IconMapPin,
+  IconPlus,
+  IconPrinter,
+  IconQr,
+  IconTag,
+  IconX,
+} from './Icons';
+import { ModalDialog } from './ModalDialog';
 import { QRCodeCard } from './QRCodeCard';
 
 interface UnitsModalProps {
@@ -55,6 +65,7 @@ export function UnitsModal({
   onToast,
   onStockChanged,
 }: UnitsModalProps) {
+  const titleId = useId();
   const [units, setUnits] = useState<Unit[]>([]);
   const [loading, setLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -81,15 +92,6 @@ export function UnitsModal({
   useEffect(() => {
     fetchUnits();
   }, [fetchUnits]);
-
-  useEffect(() => {
-    if (pendingDeleteUnit) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !loading) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [loading, onClose, pendingDeleteUnit]);
 
   const resetForm = () => {
     setSerial('');
@@ -267,18 +269,17 @@ export function UnitsModal({
   };
 
   return (
-    <div
-      className="modal-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`จัดการ Units ของ ${item.name}`}
-    >
-      <div
-        className="modal-content"
-        style={{ maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto' }}
+    <>
+      <ModalDialog
+        open
+        onClose={onClose}
+        ariaLabelledBy={titleId}
+        maxWidth="680px"
+        scrollable
+        disableClose={loading}
       >
         <div className="modal-header">
-          <h3 className="modal-title">
+          <h1 id={titleId} className="modal-title">
             <IconTag size={17} />
             <span>Units ของ {item.name}</span>
             <span
@@ -292,7 +293,7 @@ export function UnitsModal({
             >
               {units.length} ชิ้น · ว่าง {availableCount} ชิ้น
             </span>
-          </h3>
+          </h1>
           <button type="button" className="close-btn" aria-label="ปิด" onClick={onClose}>
             <IconX size={18} />
           </button>
@@ -325,18 +326,27 @@ export function UnitsModal({
               style={{ padding: '8px 14px', fontSize: '13px' }}
               onClick={handlePrintAll}
             >
-              🖨️ พิมพ์ป้ายทั้งหมด ({units.length})
+              <IconPrinter size={14} />
+              <span>พิมพ์ป้ายทั้งหมด ({units.length})</span>
             </button>
           )}
           <button
+            type="button"
             className="form-submit-btn"
-            style={{ width: 'auto', padding: '8px 16px' }}
+            style={{ width: 'auto', padding: '8px 16px', minHeight: '36px', fontSize: '13px' }}
             onClick={() => {
               setShowAddForm((v) => !v);
               resetForm();
             }}
           >
-            {showAddForm ? 'ยกเลิก' : '➕ เพิ่ม Unit'}
+            {showAddForm ? (
+              <span>ยกเลิก</span>
+            ) : (
+              <>
+                <IconPlus size={15} />
+                <span>เพิ่ม Unit</span>
+              </>
+            )}
           </button>
         </div>
 
@@ -355,7 +365,7 @@ export function UnitsModal({
               <div className="form-group">
                 <label className="form-label">Serial Number *</label>
                 <input
-                  className="form-input"
+                  className="form-input font-mono"
                   value={serial}
                   onChange={(e) => setSerial(e.target.value)}
                   placeholder="เช่น SN-2026-001"
@@ -399,10 +409,11 @@ export function UnitsModal({
               <button
                 type="submit"
                 className="form-submit-btn"
-                style={{ width: 'auto', padding: '8px 20px' }}
+                style={{ width: 'auto', padding: '8px 20px', minHeight: '36px', fontSize: '13px' }}
                 disabled={loading}
               >
-                💾 บันทึก
+                <IconCheck size={15} />
+                <span>บันทึก</span>
               </button>
             </div>
           </form>
@@ -413,7 +424,7 @@ export function UnitsModal({
             style={{
               textAlign: 'center',
               padding: '12px',
-              color: 'var(--color-primary-light)',
+              color: 'var(--color-text-secondary)',
             }}
           >
             กำลังโหลด...
@@ -422,13 +433,16 @@ export function UnitsModal({
 
         {!loading && units.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon">🏷️</div>
+            <div className="empty-state-icon" aria-hidden="true">
+              <IconTag size={22} />
+            </div>
             <h3>ยังไม่มี Units สำหรับสินค้านี้</h3>
             <p style={{ marginBottom: '16px' }}>
               สร้าง QR Code อัตโนมัติตามจำนวน ({item.totalQuantity} ชิ้น) หรือเพิ่มทีละชิ้นได้
             </p>
             {item.totalQuantity > 0 && (
               <button
+                type="button"
                 className="form-submit-btn"
                 style={{ width: 'auto', padding: '10px 20px' }}
                 onClick={handleAutoGenerate}
@@ -460,30 +474,47 @@ export function UnitsModal({
                 >
                   <div>
                     <div
+                      className="font-mono"
                       style={{
-                        fontWeight: 700,
+                        fontWeight: 600,
                         color: 'var(--color-text-primary)',
-                        fontSize: '15px',
+                        fontSize: '14.5px',
                       }}
                     >
                       {unit.serial}
                     </div>
                     {unit.location && (
-                      <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                        📍 {unit.location}
+                      <div
+                        className="inline-icon"
+                        style={{
+                          fontSize: '12px',
+                          color: 'var(--color-text-secondary)',
+                          marginTop: '3px',
+                        }}
+                      >
+                        <IconMapPin size={12} />
+                        <span>{unit.location}</span>
                       </div>
                     )}
                     {unit.notes && (
-                      <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                        📝 {unit.notes}
+                      <div
+                        className="inline-icon"
+                        style={{
+                          fontSize: '12px',
+                          color: 'var(--color-text-secondary)',
+                          marginTop: '2px',
+                        }}
+                      >
+                        <IconFileText size={12} />
+                        <span>{unit.notes}</span>
                       </div>
                     )}
                     <div
+                      className="font-mono"
                       style={{
                         fontSize: '10px',
                         color: 'var(--color-text-muted)',
                         marginTop: '4px',
-                        fontFamily: 'monospace',
                       }}
                     >
                       {unit._id}
@@ -524,7 +555,11 @@ export function UnitsModal({
                       <IconQr size={13} />
                       <span>{expandedQR === unit._id ? 'ซ่อน QR' : 'QR Code'}</span>
                     </button>
-                    <button className="btn-sm btn-delete" onClick={() => handleDelete(unit)}>
+                    <button
+                      type="button"
+                      className="btn-sm btn-delete"
+                      onClick={() => handleDelete(unit)}
+                    >
                       ลบ
                     </button>
                   </div>
@@ -547,7 +582,7 @@ export function UnitsModal({
             ))}
           </div>
         )}
-      </div>
+      </ModalDialog>
 
       {pendingDeleteUnit && (
         <ConfirmModal
@@ -560,6 +595,6 @@ export function UnitsModal({
           onConfirm={confirmDeleteUnit}
         />
       )}
-    </div>
+    </>
   );
 }

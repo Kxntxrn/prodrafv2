@@ -51,7 +51,9 @@ export function AdminLogsTab({ auditLogs }: AdminLogsTabProps) {
             <div key={log._id} className="log-item">
               <div className="log-meta-group">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span className={`action-badge ${log.action.toLowerCase().split('_')[0]}`}>
+                  <span
+                    className={`action-badge font-mono ${log.action.toLowerCase().split('_')[0]}`}
+                  >
                     {log.action}
                   </span>
                   <span className="log-details">{log.details}</span>
@@ -63,7 +65,7 @@ export function AdminLogsTab({ auditLogs }: AdminLogsTabProps) {
                   </span>
                 </span>
               </div>
-              <span className="log-date">{formatDate(log.createdAt)}</span>
+              <span className="log-date font-mono">{formatDate(log.createdAt)}</span>
             </div>
           ))}
         </div>

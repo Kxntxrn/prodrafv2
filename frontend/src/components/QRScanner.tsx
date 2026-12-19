@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import jsQR from 'jsqr';
 import { decodeQrContent } from '../lib/db';
 import { IconCameraOff, IconScan, IconX } from './Icons';
+import { ModalDialog } from './ModalDialog';
 
 export interface QRScanResult {
   itemId: string;
@@ -18,6 +19,7 @@ const SCAN_INTERVAL_MS = 100;
 const MAX_DECODE_DIMENSION = 640;
 
 export function QRScanner({ onResult, onClose }: QRScannerProps) {
+  const titleId = useId();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -48,14 +50,6 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
     },
     [onResult, stopStream],
   );
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleClose]);
 
   useEffect(() => {
     let active = true;
@@ -139,87 +133,85 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
   };
 
   return (
-    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="สแกน QR Code">
-      <div className="modal-content" style={{ maxWidth: '420px' }}>
-        <div className="modal-header">
-          <h3 className="modal-title">
-            <IconScan size={17} />
-            <span>สแกน QR Code</span>
-          </h3>
-          <button type="button" className="close-btn" aria-label="ปิด" onClick={handleClose}>
-            <IconX size={18} />
-          </button>
-        </div>
+    <ModalDialog open onClose={handleClose} ariaLabelledBy={titleId} maxWidth="420px">
+      <div className="modal-header">
+        <h1 id={titleId} className="modal-title">
+          <IconScan size={17} />
+          <span>สแกน QR Code</span>
+        </h1>
+        <button type="button" className="close-btn" aria-label="ปิด" onClick={handleClose}>
+          <IconX size={18} />
+        </button>
+      </div>
 
-        {cameraError ? (
-          <div
-            style={{
-              padding: '20px',
-              textAlign: 'center',
-              color: 'var(--color-danger)',
-            }}
-          >
-            <div style={{ marginBottom: '10px', display: 'flex', justifyContent: 'center' }}>
-              <IconCameraOff size={32} />
-            </div>
-            <p style={{ fontSize: '14px' }}>{cameraError}</p>
-          </div>
-        ) : (
-          <div style={{ position: 'relative' }}>
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              style={{ width: '100%', borderRadius: '8px', display: 'block' }}
-            />
-            <canvas ref={canvasRef} style={{ display: 'none' }} />
-            <div
-              style={{
-                textAlign: 'center',
-                marginTop: '12px',
-                color: 'var(--color-text-secondary)',
-                fontSize: '13px',
-              }}
-            >
-              จัดให้ QR Code อยู่กลางเฟรมเพื่อสแกนอัตโนมัติ
-            </div>
-          </div>
-        )}
-
-        <form
-          onSubmit={handleManualSubmit}
+      {cameraError ? (
+        <div
           style={{
-            marginTop: '16px',
-            paddingTop: '14px',
-            borderTop: '1px solid var(--border-color)',
+            padding: '20px',
+            textAlign: 'center',
+            color: 'var(--color-danger)',
           }}
         >
-          <label className="form-label" htmlFor="manual-qr-input">
-            หรือวางลิงก์ / กรอกรหัส QR ด้วยตนเอง
-          </label>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <input
-              id="manual-qr-input"
-              type="text"
-              className="form-input"
-              placeholder="วาง URL หรือ itemId::unitId::serial"
-              value={manualInput}
-              onChange={(e) => {
-                setManualInput(e.target.value);
-                if (manualError) setManualError(null);
-              }}
-            />
-            <button type="submit" className="btn-sm btn-approve" style={{ whiteSpace: 'nowrap' }}>
-              เปิดดู
-            </button>
+          <div style={{ marginBottom: '10px', display: 'flex', justifyContent: 'center' }}>
+            <IconCameraOff size={32} />
           </div>
-          {manualError && (
-            <p style={{ fontSize: '12px', color: 'var(--color-danger)', marginTop: '6px' }}>
-              {manualError}
-            </p>
-          )}
-        </form>
-      </div>
-    </div>
+          <p style={{ fontSize: '14px' }}>{cameraError}</p>
+        </div>
+      ) : (
+        <div style={{ position: 'relative' }}>
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            style={{ width: '100%', borderRadius: '8px', display: 'block', background: '#09090b' }}
+          />
+          <canvas ref={canvasRef} style={{ display: 'none' }} />
+          <div
+            style={{
+              textAlign: 'center',
+              marginTop: '12px',
+              color: 'var(--color-text-secondary)',
+              fontSize: '13px',
+            }}
+          >
+            จัดให้ QR Code อยู่กลางเฟรมเพื่อสแกนอัตโนมัติ
+          </div>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleManualSubmit}
+        style={{
+          marginTop: '16px',
+          paddingTop: '14px',
+          borderTop: '1px solid var(--border-color)',
+        }}
+      >
+        <label className="form-label" htmlFor="manual-qr-input">
+          หรือวางลิงก์ / กรอกรหัส QR ด้วยตนเอง
+        </label>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <input
+            id="manual-qr-input"
+            type="text"
+            className="form-input font-mono"
+            placeholder="วาง URL หรือ itemId::unitId::serial"
+            value={manualInput}
+            onChange={(e) => {
+              setManualInput(e.target.value);
+              if (manualError) setManualError(null);
+            }}
+          />
+          <button type="submit" className="btn-sm btn-approve" style={{ whiteSpace: 'nowrap' }}>
+            เปิดดู
+          </button>
+        </div>
+        {manualError && (
+          <p style={{ fontSize: '12px', color: 'var(--color-danger)', marginTop: '6px' }}>
+            {manualError}
+          </p>
+        )}
+      </form>
+    </ModalDialog>
   );
 }

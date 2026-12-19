@@ -22,7 +22,7 @@ import {
   type Borrowing,
   type Item,
 } from './lib/db';
-import { Navbar, SidebarNav, type AppNotification } from './components/Navbar';
+import { MobileBottomNav, Navbar, type AppNotification } from './components/Navbar';
 import { IconAlertCircle, IconAlertTriangle, IconCheck, IconCheckCircle } from './components/Icons';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
@@ -553,23 +553,16 @@ function App() {
         <Navbar
           user={user}
           photoURL={auth.currentUser?.photoURL ?? undefined}
+          currentPage={route.page}
           notifications={notifications}
           onNavigate={goTo}
+          onOpenScanner={() => setShowGlobalScanner(true)}
           onOpenProfile={() => setShowProfileModal(true)}
           onLogout={handleLogout}
         />
       )}
 
       <div className="app-body">
-        {user && (
-          <SidebarNav
-            user={user}
-            currentPage={route.page}
-            onNavigate={goTo}
-            onOpenScanner={() => setShowGlobalScanner(true)}
-          />
-        )}
-
         <main className="main-content">
           {route.page === 'login' && (
             <LoginPage loading={loading} onGoogleLogin={handleGoogleLogin} />
@@ -672,6 +665,15 @@ function App() {
           )}
         </main>
       </div>
+
+      {user && (
+        <MobileBottomNav
+          user={user}
+          currentPage={route.page}
+          onNavigate={goTo}
+          onOpenScanner={() => setShowGlobalScanner(true)}
+        />
+      )}
 
       {showItemModal && (
         <Suspense fallback={null}>

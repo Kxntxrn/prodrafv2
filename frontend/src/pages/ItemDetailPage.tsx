@@ -133,12 +133,15 @@ export function ItemDetailPage({
           <div>
             <div
               className="inline-icon"
-              style={{ fontSize: '12px', color: 'var(--color-primary-dark)', fontWeight: 500 }}
+              style={{ fontSize: '12px', color: 'var(--color-text-secondary)', fontWeight: 500 }}
             >
               <IconQr size={14} />
               <span>เปิดจาก QR Code ประจำชิ้น</span>
             </div>
-            <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
+            <div
+              className="font-mono"
+              style={{ fontSize: '16px', fontWeight: 600, color: 'var(--color-text-primary)' }}
+            >
               {scannedUnit.serial}
               {scannedUnit.location ? ` · ${scannedUnit.location}` : ''}
             </div>
@@ -219,18 +222,18 @@ export function ItemDetailPage({
             </div>
             <div className="item-detail-item">
               <span className="item-detail-label">จำนวนสินค้าคงเหลือ</span>
-              <span className="item-detail-val">
+              <span className="item-detail-val font-mono">
                 {item.availableQuantity} / {item.totalQuantity} {item.unit}
               </span>
             </div>
             <div className="item-detail-item">
               <span className="item-detail-label">รหัสสินค้า (ID)</span>
               <span
-                className="item-detail-val"
+                className="item-detail-val font-mono"
                 style={{
                   fontSize: '12px',
                   wordBreak: 'break-all',
-                  color: 'var(--color-primary)',
+                  color: 'var(--color-text-secondary)',
                 }}
               >
                 {item._id}
@@ -249,7 +252,7 @@ export function ItemDetailPage({
                     key={u._id}
                     className={`unit-row ${u._id === selectedUnitId ? 'selected' : ''}`}
                   >
-                    <span className="tabular-nums" style={{ fontWeight: 500 }}>
+                    <span className="font-mono" style={{ fontWeight: 500, fontSize: '13px' }}>
                       {u.serial}
                       {u.location ? ` · ${u.location}` : ''}
                     </span>

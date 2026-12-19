@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { IconClock, IconHistory, IconX } from '../components/Icons';
+import { ModalDialog } from '../components/ModalDialog';
 import type { Borrowing } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
 import {
@@ -35,19 +36,11 @@ export function MyBorrowingsPage({
   onReturn,
   onExtend,
 }: MyBorrowingsPageProps) {
+  const extendTitleId = useId();
   const [returningBorrow, setReturningBorrow] = useState<Borrowing | null>(null);
   const [extendingBorrow, setExtendingBorrow] = useState<Borrowing | null>(null);
   const [extendDate, setExtendDate] = useState('');
   const [extendReason, setExtendReason] = useState('');
-
-  useEffect(() => {
-    if (!extendingBorrow) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !loading) setExtendingBorrow(null);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [extendingBorrow, loading]);
 
   const openExtendModal = (borrow: Borrowing) => {
     setExtendingBorrow(borrow);
@@ -128,7 +121,7 @@ export function MyBorrowingsPage({
                         padding: '6px 12px',
                         background: 'var(--bg-subtle)',
                         borderRadius: '6px',
-                        borderLeft: '2px solid var(--color-primary)',
+                        borderLeft: '2px solid var(--border-strong)',
                       }}
                     >
                       หมายเหตุ:{' '}
@@ -188,107 +181,109 @@ export function MyBorrowingsPage({
       )}
 
       {extendingBorrow && (
-        <div
-          className="modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label="เลื่อนวันกำหนดคืน"
+        <ModalDialog
+          open
+          onClose={() => setExtendingBorrow(null)}
+          ariaLabelledBy={extendTitleId}
+          maxWidth="420px"
+          disableClose={loading}
         >
-          <div className="modal-content" style={{ maxWidth: '420px' }}>
-            <div className="modal-header">
-              <h3 className="modal-title">เลื่อนวันกำหนดคืน</h3>
+          <div className="modal-header">
+            <h1 id={extendTitleId} className="modal-title">
+              เลื่อนวันกำหนดคืน
+            </h1>
+            <button
+              type="button"
+              className="close-btn"
+              aria-label="ปิด"
+              onClick={() => setExtendingBorrow(null)}
+            >
+              <IconX size={18} />
+            </button>
+          </div>
+          <p
+            style={{
+              fontSize: '13px',
+              color: 'var(--color-text-secondary)',
+              marginBottom: '14px',
+            }}
+          >
+            รายการ:{' '}
+            <strong style={{ color: 'var(--color-text-primary)' }}>
+              {extendingBorrow.items.map((i) => i.itemName).join(', ')}
+            </strong>
+          </p>
+          <form onSubmit={handleExtendSubmit}>
+            <div className="filter-chips" style={{ marginBottom: '12px' }}>
               <button
                 type="button"
-                className="close-btn"
-                aria-label="ปิด"
-                onClick={() => setExtendingBorrow(null)}
+                className="filter-chip"
+                onClick={() =>
+                  setExtendDate(addDaysToIsoDate(extendingBorrow.expectedReturnDate, 3))
+                }
               >
-                <IconX size={18} />
+                +3 วัน
+              </button>
+              <button
+                type="button"
+                className="filter-chip"
+                onClick={() =>
+                  setExtendDate(addDaysToIsoDate(extendingBorrow.expectedReturnDate, 7))
+                }
+              >
+                +7 วัน
+              </button>
+              <button
+                type="button"
+                className="filter-chip"
+                onClick={() =>
+                  setExtendDate(addDaysToIsoDate(extendingBorrow.expectedReturnDate, 14))
+                }
+              >
+                +14 วัน
               </button>
             </div>
-            <p
-              style={{
-                fontSize: '13px',
-                color: 'var(--color-text-secondary)',
-                marginBottom: '14px',
-              }}
-            >
-              รายการ:{' '}
-              <strong style={{ color: 'var(--color-text-primary)' }}>
-                {extendingBorrow.items.map((i) => i.itemName).join(', ')}
-              </strong>
-            </p>
-            <form onSubmit={handleExtendSubmit}>
-              <div className="filter-chips" style={{ marginBottom: '12px' }}>
-                <button
-                  type="button"
-                  className="filter-chip"
-                  onClick={() =>
-                    setExtendDate(addDaysToIsoDate(extendingBorrow.expectedReturnDate, 3))
-                  }
-                >
-                  +3 วัน
-                </button>
-                <button
-                  type="button"
-                  className="filter-chip"
-                  onClick={() =>
-                    setExtendDate(addDaysToIsoDate(extendingBorrow.expectedReturnDate, 7))
-                  }
-                >
-                  +7 วัน
-                </button>
-                <button
-                  type="button"
-                  className="filter-chip"
-                  onClick={() =>
-                    setExtendDate(addDaysToIsoDate(extendingBorrow.expectedReturnDate, 14))
-                  }
-                >
-                  +14 วัน
-                </button>
-              </div>
-              <div className="form-group">
-                <label className="form-label">วันกำหนดคืนใหม่ *</label>
-                <input
-                  type="date"
-                  className="form-input"
-                  required
-                  min={todayStr}
-                  value={extendDate}
-                  onChange={(e) => setExtendDate(e.target.value)}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">เหตุผลการเลื่อน (ถ้ามี)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="เช่น ยังใช้งานในโปรเจกต์ไม่เสร็จ..."
-                  value={extendReason}
-                  onChange={(e) => setExtendReason(e.target.value)}
-                />
-              </div>
-              <div className="flex-end" style={{ marginTop: '18px' }}>
-                <button
-                  type="button"
-                  className="btn-sm btn-edit"
-                  onClick={() => setExtendingBorrow(null)}
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  className="form-submit-btn"
-                  style={{ width: 'auto', padding: '10px 22px' }}
-                  disabled={loading || !extendDate}
-                >
-                  ยืนยันเลื่อนวันคืน
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="form-group">
+              <label className="form-label">วันกำหนดคืนใหม่ *</label>
+              <input
+                type="date"
+                className="form-input"
+                required
+                autoFocus
+                min={todayStr}
+                value={extendDate}
+                onChange={(e) => setExtendDate(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">เหตุผลการเลื่อน (ถ้ามี)</label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="เช่น ยังใช้งานในโปรเจกต์ไม่เสร็จ..."
+                value={extendReason}
+                onChange={(e) => setExtendReason(e.target.value)}
+              />
+            </div>
+            <div className="flex-end" style={{ marginTop: '18px' }}>
+              <button
+                type="button"
+                className="btn-sm btn-edit"
+                onClick={() => setExtendingBorrow(null)}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                className="form-submit-btn"
+                style={{ width: 'auto', padding: '10px 22px' }}
+                disabled={loading || !extendDate}
+              >
+                ยืนยันเลื่อนวันคืน
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
       )}
     </div>
   );

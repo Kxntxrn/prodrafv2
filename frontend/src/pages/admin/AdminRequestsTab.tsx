@@ -147,7 +147,7 @@ export function AdminRequestsTab({
                       </div>
                       {typeof borrow.userId === 'object' &&
                         (borrow.userId.phone || borrow.userId.department) && (
-                          <div style={{ fontSize: '11px', color: 'var(--color-primary-dark)' }}>
+                          <div style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
                             {[borrow.userId.phone, borrow.userId.department]
                               .filter(Boolean)
                               .join(' · ')}
@@ -158,8 +158,18 @@ export function AdminRequestsTab({
                       {borrow.items.map((item) => (
                         <div key={item._id} style={{ fontWeight: 500 }}>
                           {item.itemName}
-                          {item.serialNumber ? ` [${item.serialNumber}]` : ''}{' '}
-                          <span style={{ color: 'var(--color-primary-light)' }}>
+                          {item.serialNumber ? (
+                            <span className="font-mono" style={{ fontSize: '12px' }}>
+                              {' '}
+                              [{item.serialNumber}]
+                            </span>
+                          ) : (
+                            ''
+                          )}{' '}
+                          <span
+                            className="font-mono"
+                            style={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}
+                          >
                             (x{item.quantity})
                           </span>
                         </div>
@@ -182,6 +192,7 @@ export function AdminRequestsTab({
                     </td>
                     <td>
                       <span className={getStatusClass(effectiveStatus)}>
+                        <span className="status-dot" aria-hidden="true" />
                         {getStatusText(effectiveStatus, overdueDays)}
                       </span>
                     </td>
@@ -210,11 +221,6 @@ export function AdminRequestsTab({
                             type="button"
                             className="btn-sm btn-approve"
                             onClick={() => onUpdateBorrowStatus(borrow._id, 'borrowed')}
-                            style={{
-                              background: 'var(--color-info-bg)',
-                              color: 'var(--color-info)',
-                              borderColor: 'rgba(59, 130, 246, 0.2)',
-                            }}
                           >
                             ส่งมอบของแล้ว
                           </button>

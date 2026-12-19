@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  CategoryIllustration,
   IconArrowRight,
   IconGrid,
   IconList,
@@ -39,6 +40,18 @@ export function InventoryPage({
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(readInitialView);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const changeViewMode = (next: 'grid' | 'list') => {
     setViewMode(next);
@@ -65,123 +78,164 @@ export function InventoryPage({
 
   const visibleItems = filteredItems.slice(0, visibleCount);
   const hasMore = visibleItems.length < filteredItems.length;
-  const hasAnyThumb = visibleItems.some((item) => Boolean(sanitizeImageUrl(item.imageUrl)));
 
   const readyItems = items.filter((item) => item.availableQuantity > 0).length;
   const totalAvailableUnits = items.reduce((sum, item) => sum + item.availableQuantity, 0);
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">{userName ? `สวัสดี, ${userName}` : 'คลังอุปกรณ์'}</h1>
-          <p className="page-subtitle">ค้นหา เลือกดู และสแกน QR เพื่อยืมพัสดุอุปกรณ์ได้ทันที</p>
+    <div className="inventory-page">
+      <section className="inventory-header">
+        <div className="inventory-title-block">
+          {userName && <p className="inventory-greeting">สวัสดี, {userName}</p>}
+          <h1 className="page-title">คลังอุปกรณ์</h1>
         </div>
 
-        <div className="search-filter-bar">
-          <div className="search-input-wrap">
-            <span className="search-input-icon" aria-hidden="true">
-              <IconSearch size={16} />
+        <div className="stats-strip" aria-label="สรุปคลังอุปกรณ์">
+          <div className="stat-card">
+            <span className="stat-card-label">รายการทั้งหมด</span>
+            <span className="stat-card-value tabular-nums">{items.length}</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card-label">พร้อมให้ยืม</span>
+            <span className="stat-card-value stat-card-value-dot tabular-nums">
+              <span className="status-dot-green" aria-hidden="true" />
+              {readyItems}
             </span>
-            <input
-              type="search"
-              className="search-input"
-              placeholder="ค้นหาชื่อ รายละเอียด หรือสถานที่..."
-              aria-label="ค้นหาอุปกรณ์"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
+          </div>
+          <div className="stat-card">
+            <span className="stat-card-label">ชิ้นคงเหลือ</span>
+            <span className="stat-card-value tabular-nums">{totalAvailableUnits}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="inventory-toolbar" aria-label="ค้นหาและตัวกรอง">
+        <div className="inventory-toolbar-main">
+          <div className="search-row">
+            <div className="search-input-wrap">
+              <span className="search-input-icon" aria-hidden="true">
+                <IconSearch size={16} />
+              </span>
+              <input
+                ref={searchInputRef}
+                type="search"
+                className="search-input"
+                placeholder="ค้นหาชื่อ รายละเอียด หรือสถานที่..."
+                aria-label="ค้นหาอุปกรณ์"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setVisibleCount(PAGE_SIZE);
+                }}
+              />
+              {!searchTerm && (
+                <kbd className="search-kbd font-mono" aria-hidden="true">
+                  ⌘K
+                </kbd>
+              )}
+            </div>
+
+            <div
+              className="view-toggle view-toggle-mobile"
+              role="group"
+              aria-label="รูปแบบการแสดงผล"
+            >
+              <button
+                type="button"
+                className={`view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                aria-label="มุมมองกริด"
+                aria-pressed={viewMode === 'grid'}
+                onClick={() => changeViewMode('grid')}
+              >
+                <IconGrid size={16} />
+              </button>
+              <button
+                type="button"
+                className={`view-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
+                aria-label="มุมมองรายการ"
+                aria-pressed={viewMode === 'list'}
+                onClick={() => changeViewMode('list')}
+              >
+                <IconList size={16} />
+              </button>
+            </div>
+          </div>
+
+          <span className="toolbar-divider" aria-hidden="true" />
+
+          <div className="filter-chips" role="group" aria-label="ตัวกรองอุปกรณ์">
+            <button
+              type="button"
+              className={`filter-chip available-chip ${onlyAvailable ? 'active' : ''}`}
+              aria-pressed={onlyAvailable}
+              onClick={() => {
+                setOnlyAvailable((v) => !v);
                 setVisibleCount(PAGE_SIZE);
               }}
-            />
-          </div>
-
-          <div className="view-toggle" role="group" aria-label="สลับมุมมอง">
-            <button
-              type="button"
-              className={`view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
-              aria-label="มุมมองตาราง"
-              aria-pressed={viewMode === 'grid'}
-              onClick={() => changeViewMode('grid')}
             >
-              <IconGrid size={16} />
+              <span className="status-dot-green" aria-hidden="true" />
+              <span>พร้อมยืมเท่านั้น</span>
             </button>
-            <button
-              type="button"
-              className={`view-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
-              aria-label="มุมมองรายการ"
-              aria-pressed={viewMode === 'list'}
-              onClick={() => changeViewMode('list')}
-            >
-              <IconList size={16} />
-            </button>
-          </div>
-        </div>
-      </div>
 
-      <div className="stats-bar" aria-label="สรุปคลังอุปกรณ์">
-        <div className="stats-bar-item">
-          <span className="stats-bar-value">{items.length}</span>
-          <span className="stats-bar-label">รายการทั้งหมด</span>
-        </div>
-        <div className="stats-bar-item">
-          <span className="stats-bar-value accent">{readyItems}</span>
-          <span className="stats-bar-label">พร้อมให้ยืม</span>
-        </div>
-        <div className="stats-bar-item">
-          <span className="stats-bar-value">{totalAvailableUnits}</span>
-          <span className="stats-bar-label">ชิ้นคงเหลือ</span>
-        </div>
-      </div>
-
-      <div className="filter-chips" role="group" aria-label="ตัวกรองอุปกรณ์">
-        <button
-          type="button"
-          className={`filter-chip available-chip ${onlyAvailable ? 'active' : ''}`}
-          onClick={() => {
-            setOnlyAvailable((v) => !v);
-            setVisibleCount(PAGE_SIZE);
-          }}
-        >
-          พร้อมยืมเท่านั้น ({readyItems})
-        </button>
-        {categories.length > 1 && (
-          <>
             <button
               type="button"
               className={`filter-chip ${selectedCategory === 'all' ? 'active' : ''}`}
+              aria-pressed={selectedCategory === 'all'}
               onClick={() => {
                 setSelectedCategory('all');
                 setVisibleCount(PAGE_SIZE);
               }}
             >
-              ทุกหมวด ({items.length})
+              ทุกหมวด
             </button>
+
             {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 className={`filter-chip ${selectedCategory === cat ? 'active' : ''}`}
+                aria-pressed={selectedCategory === cat}
                 onClick={() => {
                   setSelectedCategory(cat);
                   setVisibleCount(PAGE_SIZE);
                 }}
               >
-                {getCategoryLabel(cat)} ({items.filter((i) => i.category === cat).length})
+                {getCategoryLabel(cat)}
               </button>
             ))}
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+
+        <div className="view-toggle view-toggle-desktop" role="group" aria-label="รูปแบบการแสดงผล">
+          <button
+            type="button"
+            className={`view-toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
+            aria-label="มุมมองกริด"
+            aria-pressed={viewMode === 'grid'}
+            onClick={() => changeViewMode('grid')}
+          >
+            <IconGrid size={16} />
+          </button>
+          <button
+            type="button"
+            className={`view-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
+            aria-label="มุมมองรายการ"
+            aria-pressed={viewMode === 'list'}
+            onClick={() => changeViewMode('list')}
+          >
+            <IconList size={16} />
+          </button>
+        </div>
+      </section>
 
       {loading && items.length === 0 ? (
         <div className="skeleton-grid" aria-label="กำลังโหลดรายการอุปกรณ์">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="skeleton-card">
               <div className="skeleton-box" />
+              <div className="skeleton-line" style={{ width: '72%', height: '16px' }} />
               <div className="skeleton-line" style={{ width: '40%' }} />
-              <div className="skeleton-line" style={{ width: '75%', height: '18px' }} />
-              <div className="skeleton-line" style={{ width: '90%' }} />
+              <div className="skeleton-line skeleton-footer" />
             </div>
           ))}
         </div>
@@ -196,7 +250,7 @@ export function InventoryPage({
       ) : (
         <>
           {viewMode === 'grid' ? (
-            <div className="item-grid">
+            <section className="item-grid" aria-label="รายการอุปกรณ์">
               {visibleItems.map((item) => {
                 const safeImg = sanitizeImageUrl(item.imageUrl);
                 const available = item.availableQuantity > 0;
@@ -207,55 +261,57 @@ export function InventoryPage({
                     className="item-card"
                     onClick={() => onSelectItem(item._id)}
                   >
-                    {safeImg ? (
-                      <img
-                        src={safeImg}
-                        alt={item.name}
-                        className="item-card-thumb"
-                        loading="lazy"
-                      />
-                    ) : hasAnyThumb ? (
+                    <div className="item-card-body">
                       <div
-                        className="item-card-thumb item-card-thumb-placeholder"
-                        aria-hidden="true"
+                        className={`item-card-media ${safeImg ? 'has-photo' : ''} ${available ? '' : 'is-muted'}`}
                       >
-                        <IconPackage size={26} />
-                        <span>ไม่มีรูปภาพ</span>
+                        {safeImg ? (
+                          <img src={safeImg} alt={item.name} loading="lazy" />
+                        ) : (
+                          <CategoryIllustration
+                            category={item.category}
+                            className="item-card-svg"
+                          />
+                        )}
+                        <span
+                          className={`status-badge item-card-corner-status ${available ? 'available' : 'unavailable'}`}
+                        >
+                          <span className="status-dot" aria-hidden="true" />
+                          {available ? 'ว่าง' : 'หมด'}
+                        </span>
                       </div>
-                    ) : null}
-                    <div className="item-card-header">
-                      <span className="item-category-badge">{getCategoryLabel(item.category)}</span>
-                      <span className={`status-badge ${available ? 'available' : 'unavailable'}`}>
-                        <span className="status-dot" aria-hidden="true" />
-                        {available ? 'ว่าง' : 'หมด'}
-                      </span>
+
+                      <div className="item-card-head">
+                        <div className="item-card-heading">
+                          <h2 className="item-card-title">{item.name}</h2>
+                          <p className="item-card-category">{getCategoryLabel(item.category)}</p>
+                        </div>
+                        <span
+                          className={`status-badge item-card-inline-status ${available ? 'available' : 'unavailable'}`}
+                        >
+                          <span className="status-dot" aria-hidden="true" />
+                          {available ? 'ว่าง' : 'หมด'}
+                        </span>
+                      </div>
                     </div>
-                    <h3 className="item-card-title">{item.name}</h3>
-                    <p className="item-card-desc">
-                      {item.description || 'ไม่มีคำอธิบายสำหรับสินค้านี้'}
-                    </p>
-                    {item.location && (
-                      <div className="item-card-location">
-                        <IconMapPin size={13} />
-                        <span>{item.location}</span>
-                      </div>
-                    )}
+
                     <div className="item-card-footer">
-                      <div className="item-qty">
-                        <span>คงเหลือ </span>
+                      <span className="item-card-location">
+                        <IconMapPin size={14} className="item-card-location-icon" />
+                        <span className="item-card-location-text">
+                          {item.location || 'ไม่ระบุสถานที่'}
+                        </span>
+                      </span>
+                      <span className={`item-qty font-mono ${available ? '' : 'out'}`}>
                         {item.availableQuantity} / {item.totalQuantity} {item.unit}
-                      </div>
-                      <span className="item-card-action">
-                        รายละเอียด
-                        <IconArrowRight size={14} />
                       </span>
                     </div>
                   </button>
                 );
               })}
-            </div>
+            </section>
           ) : (
-            <div className="item-list">
+            <section className="item-list" aria-label="รายการอุปกรณ์">
               {visibleItems.map((item) => {
                 const safeImg = sanitizeImageUrl(item.imageUrl);
                 const available = item.availableQuantity > 0;
@@ -275,7 +331,7 @@ export function InventoryPage({
                       />
                     ) : (
                       <div className="item-list-thumb" aria-hidden="true">
-                        <IconPackage size={20} />
+                        <CategoryIllustration category={item.category} size={24} />
                       </div>
                     )}
                     <div className="item-list-main">
@@ -291,9 +347,9 @@ export function InventoryPage({
                       </div>
                     </div>
                     <div className="item-list-meta">
-                      <div className="item-qty">
-                        {item.availableQuantity} / {item.totalQuantity} <span>{item.unit}</span>
-                      </div>
+                      <span className={`item-qty font-mono ${available ? '' : 'out'}`}>
+                        {item.availableQuantity} / {item.totalQuantity} {item.unit}
+                      </span>
                       <span className={`status-badge ${available ? 'available' : 'unavailable'}`}>
                         <span className="status-dot" aria-hidden="true" />
                         {available ? 'ว่าง' : 'หมด'}
@@ -305,7 +361,7 @@ export function InventoryPage({
                   </button>
                 );
               })}
-            </div>
+            </section>
           )}
 
           {hasMore && (

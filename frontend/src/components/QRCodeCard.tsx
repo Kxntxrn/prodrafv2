@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { encodeQrContent, type Unit } from '../lib/db';
 import { escapeHtml } from '../utils/format';
+import { IconPrinter } from './Icons';
 
 interface QRCodeCardProps {
   unit: Unit;
@@ -38,13 +39,13 @@ export function QRCodeCard({ unit, itemName }: QRCodeCardProps) {
               justify-content: center;
               height: 100vh;
               margin: 0;
-              font-family: 'Sarabun', sans-serif;
+              font-family: 'IBM Plex Sans Thai', 'Sarabun', sans-serif;
               background: white;
             }
             img { width: 180px; height: 180px; display: block; }
-            .serial { font-size: 16px; font-weight: 700; margin: 8px 0 4px; color: #111; }
-            .item   { font-size: 13px; color: #555; margin: 2px 0; }
-            .uid    { font-size: 10px; color: #999; margin-top: 4px; word-break: break-all; max-width: 200px; text-align: center; }
+            .serial { font-size: 16px; font-weight: 700; margin: 8px 0 4px; color: #09090b; }
+            .item   { font-size: 13px; color: #52525b; margin: 2px 0; }
+            .uid    { font-size: 10px; color: #6f6f78; margin-top: 4px; word-break: break-all; max-width: 200px; text-align: center; }
           </style>
         </head>
         <body>
@@ -68,28 +69,28 @@ export function QRCodeCard({ unit, itemName }: QRCodeCardProps) {
         alignItems: 'center',
         gap: '8px',
         padding: '16px',
-        background: 'white',
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border-color)',
         borderRadius: '10px',
-        boxShadow: '0 2px 12px rgba(0,0,0,0.3)',
+        boxShadow: 'var(--shadow-sm)',
       }}
     >
       <canvas ref={canvasRef} />
-      <span style={{ fontSize: '13px', color: '#222', fontWeight: 700 }}>{unit.serial}</span>
-      <span style={{ fontSize: '11px', color: '#666' }}>{itemName}</span>
-      <button
-        onClick={handlePrint}
-        style={{
-          marginTop: '4px',
-          padding: '5px 14px',
-          fontSize: '12px',
-          cursor: 'pointer',
-          border: '1px solid #ccc',
-          borderRadius: '6px',
-          background: '#f5f5f5',
-          color: '#333',
-        }}
+      <span
+        className="font-mono"
+        style={{ fontSize: '13px', color: 'var(--color-text-primary)', fontWeight: 600 }}
       >
-        🖨️ พิมพ์ป้าย
+        {unit.serial}
+      </span>
+      <span style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)' }}>{itemName}</span>
+      <button
+        type="button"
+        className="btn-sm btn-edit"
+        onClick={handlePrint}
+        style={{ marginTop: '4px' }}
+      >
+        <IconPrinter size={14} />
+        <span>พิมพ์ป้าย</span>
       </button>
     </div>
   );

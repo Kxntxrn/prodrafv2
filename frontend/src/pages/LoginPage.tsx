@@ -12,9 +12,7 @@ export function LoginPage({ loading, onGoogleLogin }: LoginPageProps) {
         <div className="login-icon" aria-hidden="true">
           <IconQr size={26} />
         </div>
-        <h1 className="login-title">
-          QR<span className="nav-brand-highlight">diwa</span>
-        </h1>
+        <h1 className="login-title">QRdiwa</h1>
         <p className="login-subtitle">ระบบบริหารคลังพัสดุและยืม-คืนอุปกรณ์รายชิ้นด้วย QR Code</p>
 
         <div className="login-features" aria-label="จุดเด่นของระบบ">

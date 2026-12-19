@@ -1,6 +1,8 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Item } from '../lib/db';
 import { sanitizeImageUrl } from '../utils/format';
+import { IconX } from './Icons';
+import { ModalDialog } from './ModalDialog';
 
 interface ItemModalProps {
   editingItem: Item | null;
@@ -44,6 +46,7 @@ function resizeImageToDataUrl(file: File, maxDim = 480): Promise<string> {
 }
 
 export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: ItemModalProps) {
+  const titleId = useId();
   const [name, setName] = useState(editingItem?.name ?? '');
   const [category, setCategory] = useState<Item['category']>(editingItem?.category ?? 'other');
   const [totalQuantity, setTotalQuantity] = useState(editingItem?.totalQuantity ?? 1);
@@ -52,14 +55,6 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
   const [location, setLocation] = useState(editingItem?.location ?? '');
   const [imageUrl, setImageUrl] = useState(editingItem?.imageUrl ?? '');
   const [status, setStatus] = useState<Item['status']>(editingItem?.status ?? 'active');
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !loading) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [loading, onClose]);
 
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -105,169 +100,163 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
   };
 
   return (
-    <div
-      className="modal-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label={editingItem ? 'แก้ไขข้อมูลพัสดุอุปกรณ์' : 'เพิ่มอุปกรณ์ชิ้นใหม่เข้าระบบ'}
-    >
-      <div className="modal-content" style={{ maxHeight: '92vh', overflowY: 'auto' }}>
-        <div className="modal-header">
-          <h3 className="modal-title">
-            {editingItem ? 'แก้ไขข้อมูลพัสดุอุปกรณ์' : 'เพิ่มอุปกรณ์ชิ้นใหม่เข้าระบบ'}
-          </h3>
-          <button type="button" className="close-btn" aria-label="ปิด" onClick={onClose}>
-            ×
-          </button>
+    <ModalDialog open onClose={onClose} ariaLabelledBy={titleId} scrollable disableClose={loading}>
+      <div className="modal-header">
+        <h1 id={titleId} className="modal-title">
+          {editingItem ? 'แก้ไขข้อมูลพัสดุอุปกรณ์' : 'เพิ่มอุปกรณ์ชิ้นใหม่เข้าระบบ'}
+        </h1>
+        <button type="button" className="close-btn" aria-label="ปิด" onClick={onClose}>
+          <IconX size={18} />
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <div className="form-group">
+          <label className="form-label">รูปภาพอุปกรณ์ (อัปโหลดหรือวางลิงก์รูป)</label>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            {sanitizeImageUrl(imageUrl) && (
+              <img
+                src={sanitizeImageUrl(imageUrl)}
+                alt="ตัวอย่างรูปอุปกรณ์"
+                style={{
+                  width: '64px',
+                  height: '64px',
+                  objectFit: 'cover',
+                  borderRadius: '10px',
+                  border: '1px solid var(--border-color)',
+                }}
+              />
+            )}
+            <label
+              className="btn-sm btn-edit"
+              style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+            >
+              อัปโหลดรูป
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                style={{ display: 'none' }}
+              />
+            </label>
+            {imageUrl && (
+              <button type="button" className="btn-sm btn-delete" onClick={() => setImageUrl('')}>
+                ลบรูป
+              </button>
+            )}
+          </div>
+          <input
+            type="url"
+            className="form-input"
+            placeholder="หรือวางลิงก์รูปภาพ https://..."
+            value={imageUrl.startsWith('data:') ? '' : imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+          />
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <div className="form-group">
+          <label className="form-label">ชื่อสินค้า/พัสดุอุปกรณ์</label>
+          <input
+            type="text"
+            className="form-input"
+            required
+            autoFocus
+            placeholder="เช่น เอสแดง, คีย์บอร์ดไร้สาย, หนังสือ React 19"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+
+        <div className="grid-2">
           <div className="form-group">
-            <label className="form-label">รูปภาพอุปกรณ์ (อัปโหลดหรือวางลิงก์รูป)</label>
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-              {sanitizeImageUrl(imageUrl) && (
-                <img
-                  src={sanitizeImageUrl(imageUrl)}
-                  alt="ตัวอย่างรูปอุปกรณ์"
-                  style={{
-                    width: '64px',
-                    height: '64px',
-                    objectFit: 'cover',
-                    borderRadius: '10px',
-                    border: '1px solid var(--border-color)',
-                  }}
-                />
-              )}
-              <label
-                className="btn-sm btn-edit"
-                style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
-              >
-                อัปโหลดรูป
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageUpload}
-                  style={{ display: 'none' }}
-                />
-              </label>
-              {imageUrl && (
-                <button type="button" className="btn-sm btn-delete" onClick={() => setImageUrl('')}>
-                  ลบรูป
-                </button>
-              )}
-            </div>
-            <input
-              type="url"
+            <label className="form-label">หมวดหมู่</label>
+            <select
               className="form-input"
-              placeholder="หรือวางลิงก์รูปภาพ https://..."
-              value={imageUrl.startsWith('data:') ? '' : imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">ชื่อสินค้า/พัสดุอุปกรณ์</label>
-            <input
-              type="text"
-              className="form-input"
-              required
-              placeholder="เช่น เอสแดง, คีย์บอร์ดไร้สาย, หนังสือ React 19"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-
-          <div className="grid-2">
-            <div className="form-group">
-              <label className="form-label">หมวดหมู่</label>
-              <select
-                className="form-input"
-                value={category}
-                onChange={(e) => setCategory(e.target.value as Item['category'])}
-              >
-                <option value="equipment">อุปกรณ์ (Equipment)</option>
-                <option value="tool">เครื่องมือ (Tool)</option>
-                <option value="book">หนังสือ (Book)</option>
-                <option value="device">อิเล็กทรอนิกส์ (Device)</option>
-                <option value="other">อื่นๆ (Other)</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">หน่วยนับ</label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="ชิ้น, เครื่อง, ขวด, เล่ม"
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="grid-2">
-            <div className="form-group">
-              <label className="form-label">จำนวนรวมทั้งหมด</label>
-              <input
-                type="number"
-                className="form-input"
-                min={0}
-                value={totalQuantity}
-                onChange={(e) => setTotalQuantity(Number(e.target.value))}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">สถานะการใช้งาน</label>
-              <select
-                className="form-input"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as Item['status'])}
-              >
-                <option value="active">Active (ใช้งานได้ปกติ)</option>
-                <option value="maintenance">Maintenance (ส่งซ่อม)</option>
-                <option value="discontinued">Discontinued (ยกเลิกการใช้)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">สถานที่จัดเก็บพัสดุ</label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="เช่น ตู้เย็นชั้น 1, ห้อง IT ชั้น 3"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">รายละเอียดคำอธิบายสินค้า</label>
-            <textarea
-              className="form-input"
-              rows={3}
-              placeholder="ระบุสเปกหรือรายละเอียดที่เกี่ยวข้องของสินค้าชิ้นนี้..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-
-          <div className="flex-end" style={{ marginTop: '20px' }}>
-            <button type="button" className="btn-sm btn-edit" onClick={onClose}>
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              className="form-submit-btn"
-              style={{ width: 'auto', padding: '10px 24px' }}
-              disabled={loading}
+              value={category}
+              onChange={(e) => setCategory(e.target.value as Item['category'])}
             >
-              บันทึกข้อมูล
-            </button>
+              <option value="equipment">อุปกรณ์ (Equipment)</option>
+              <option value="tool">เครื่องมือ (Tool)</option>
+              <option value="book">หนังสือ (Book)</option>
+              <option value="device">อิเล็กทรอนิกส์ (Device)</option>
+              <option value="other">อื่นๆ (Other)</option>
+            </select>
           </div>
-        </form>
-      </div>
-    </div>
+
+          <div className="form-group">
+            <label className="form-label">หน่วยนับ</label>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="ชิ้น, เครื่อง, ขวด, เล่ม"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="grid-2">
+          <div className="form-group">
+            <label className="form-label">จำนวนรวมทั้งหมด</label>
+            <input
+              type="number"
+              className="form-input"
+              min={0}
+              value={totalQuantity}
+              onChange={(e) => setTotalQuantity(Number(e.target.value))}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">สถานะการใช้งาน</label>
+            <select
+              className="form-input"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as Item['status'])}
+            >
+              <option value="active">Active (ใช้งานได้ปกติ)</option>
+              <option value="maintenance">Maintenance (ส่งซ่อม)</option>
+              <option value="discontinued">Discontinued (ยกเลิกการใช้)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">สถานที่จัดเก็บพัสดุ</label>
+          <input
+            type="text"
+            className="form-input"
+            placeholder="เช่น ตู้เย็นชั้น 1, ห้อง IT ชั้น 3"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+          />
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">รายละเอียดคำอธิบายสินค้า</label>
+          <textarea
+            className="form-input"
+            rows={3}
+            placeholder="ระบุสเปกหรือรายละเอียดที่เกี่ยวข้องของสินค้าชิ้นนี้..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </div>
+
+        <div className="flex-end" style={{ marginTop: '20px' }}>
+          <button type="button" className="btn-sm btn-edit" onClick={onClose}>
+            ยกเลิก
+          </button>
+          <button
+            type="submit"
+            className="form-submit-btn"
+            style={{ width: 'auto', padding: '10px 24px' }}
+            disabled={loading}
+          >
+            บันทึกข้อมูล
+          </button>
+        </div>
+      </form>
+    </ModalDialog>
   );
 }
