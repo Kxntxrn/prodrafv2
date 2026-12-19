@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { IconAlertTriangle } from './Icons';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -33,7 +34,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <div className="error-boundary-screen" role="alert">
           <div className="error-boundary-card">
             <div className="error-boundary-icon" aria-hidden="true">
-              ⚠️
+              <IconAlertTriangle size={28} />
             </div>
             <h1 className="error-boundary-title">เกิดข้อผิดพลาดที่ไม่คาดคิด</h1>
             <p className="error-boundary-desc">

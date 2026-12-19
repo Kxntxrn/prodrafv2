@@ -1,3 +1,4 @@
+import { IconAlertTriangle, IconCheckCircle, IconClock, IconPackage } from '../../components/Icons';
 import type { AuditLog, Borrowing, Item, Unit } from '../../lib/db';
 import {
   getEffectiveBorrowStatus,
@@ -102,21 +103,41 @@ export function AdminOverviewTab({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div className="overview-kpi-grid">
-        <div className="overview-kpi mint">
+        <div className="overview-kpi">
+          <div className="overview-kpi-head">
+            <span className="overview-kpi-label">รายการอุปกรณ์ทั้งหมด</span>
+            <span className="kpi-icon mint" aria-hidden="true">
+              <IconPackage size={15} />
+            </span>
+          </div>
           <div className="overview-kpi-value">{items.length}</div>
-          <div className="overview-kpi-label">รายการอุปกรณ์ทั้งหมด</div>
         </div>
-        <div className="overview-kpi amber">
+        <div className="overview-kpi">
+          <div className="overview-kpi-head">
+            <span className="overview-kpi-label">กำลังถูกยืมอยู่</span>
+            <span className="kpi-icon amber" aria-hidden="true">
+              <IconClock size={15} />
+            </span>
+          </div>
           <div className="overview-kpi-value">{activeBorrowCount}</div>
-          <div className="overview-kpi-label">กำลังถูกยืมอยู่</div>
         </div>
-        <div className="overview-kpi rose">
+        <div className="overview-kpi">
+          <div className="overview-kpi-head">
+            <span className="overview-kpi-label">เกินกำหนดคืน</span>
+            <span className="kpi-icon rose" aria-hidden="true">
+              <IconAlertTriangle size={15} />
+            </span>
+          </div>
           <div className="overview-kpi-value">{overdueCount}</div>
-          <div className="overview-kpi-label">เกินกำหนดคืน</div>
         </div>
-        <div className="overview-kpi sky">
+        <div className="overview-kpi">
+          <div className="overview-kpi-head">
+            <span className="overview-kpi-label">คืนเรียบร้อยแล้ว</span>
+            <span className="kpi-icon sky" aria-hidden="true">
+              <IconCheckCircle size={15} />
+            </span>
+          </div>
           <div className="overview-kpi-value">{returnedCount}</div>
-          <div className="overview-kpi-label">คืนเรียบร้อยแล้ว</div>
         </div>
       </div>
 
@@ -204,7 +225,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="var(--color-primary)"
+                    stroke="#15803d"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.availLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={0}
@@ -214,7 +235,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="#d9822b"
+                    stroke="#d97706"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.borrowLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={-stockDistribution.availLen}
@@ -224,7 +245,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="var(--color-danger)"
+                    stroke="#dc2626"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.maintLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={-(stockDistribution.availLen + stockDistribution.borrowLen)}
@@ -254,17 +275,17 @@ export function AdminOverviewTab({
 
             <div className="donut-legend">
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: 'var(--color-primary)' }} />
+                <span className="donut-dot" style={{ background: '#15803d' }} />
                 <span>พร้อมให้ยืม</span>
                 <strong>{stockDistribution.availablePieces}</strong>
               </div>
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: '#d9822b' }} />
+                <span className="donut-dot" style={{ background: '#d97706' }} />
                 <span>ถูกยืม / ไม่ว่าง</span>
                 <strong>{stockDistribution.borrowedPieces}</strong>
               </div>
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: 'var(--color-danger)' }} />
+                <span className="donut-dot" style={{ background: '#dc2626' }} />
                 <span>รอซ่อมบำรุง</span>
                 <strong>{stockDistribution.maintenancePieces}</strong>
               </div>

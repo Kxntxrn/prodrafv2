@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { IconClock, IconHistory, IconX } from '../components/Icons';
 import type { Borrowing } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
 import {
@@ -77,7 +78,9 @@ export function MyBorrowingsPage({
 
       {borrowings.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">📜</div>
+          <div className="empty-state-icon" aria-hidden="true">
+            <IconHistory size={24} />
+          </div>
           <h3>ยังไม่มีประวัติการยืม</h3>
           <p>รายการที่คุณยืมทั้งหมดจะบันทึกและแสดงสถานะที่นี่</p>
         </div>
@@ -100,13 +103,15 @@ export function MyBorrowingsPage({
                   <div className="borrowing-meta">
                     <span>ยืมเมื่อ: {formatDate(borrow.createdAt)}</span>
                     <span
+                      className="inline-icon"
                       style={
                         overdueDays > 0
                           ? { color: 'var(--color-danger)', fontWeight: 600 }
                           : undefined
                       }
                     >
-                      กำหนดคืน: {formatDate(borrow.expectedReturnDate)}
+                      <IconClock size={13} />
+                      <span>กำหนดคืน: {formatDate(borrow.expectedReturnDate)}</span>
                     </span>
                     {borrow.actualReturnDate && (
                       <span style={{ color: 'var(--color-success)' }}>
@@ -137,6 +142,7 @@ export function MyBorrowingsPage({
                   style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
                 >
                   <span className={getStatusClass(effectiveStatus)}>
+                    <span className="status-dot" aria-hidden="true" />
                     {getStatusText(effectiveStatus, overdueDays)}
                   </span>
                   {(borrow.status === 'borrowed' || borrow.status === 'overdue') && (
@@ -197,7 +203,7 @@ export function MyBorrowingsPage({
                 aria-label="ปิด"
                 onClick={() => setExtendingBorrow(null)}
               >
-                ×
+                <IconX size={18} />
               </button>
             </div>
             <p

@@ -23,6 +23,7 @@ import {
   type Item,
 } from './lib/db';
 import { Navbar, SidebarNav, type AppNotification } from './components/Navbar';
+import { IconAlertCircle, IconAlertTriangle, IconCheck, IconCheckCircle } from './components/Icons';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
 import { getOverdueDays, type CsvImportItemRow } from './utils/format';
@@ -65,6 +66,7 @@ function App() {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
 
   const [loading, setLoading] = useState(false);
+  const [itemsLoading, setItemsLoading] = useState(true);
   const [actionPopup, setActionPopup] = useState<{
     phase: 'loading' | 'success';
     message: string;
@@ -191,11 +193,14 @@ function App() {
   }, [goTo, showToast]);
 
   const fetchItems = useCallback(async () => {
+    setItemsLoading(true);
     try {
       setItems(await listItems());
     } catch (err) {
       console.error(err);
       showToast(err instanceof Error ? err.message : 'ดึงข้อมูลสินค้าไม่สำเร็จ', 'error');
+    } finally {
+      setItemsLoading(false);
     }
   }, [showToast]);
 
@@ -301,6 +306,8 @@ function App() {
       console.error('Firebase sign out error:', err);
     }
     setUser(null);
+    setItems([]);
+    setItemsLoading(true);
     goTo({ page: 'login' });
     showToast('ออกจากระบบเรียบร้อยแล้ว');
   };
@@ -511,28 +518,18 @@ function App() {
     <div className="app-container">
       {!isOnline && (
         <div className="offline-banner" role="status" aria-live="polite">
-          ⚠️ คุณกำลังออฟไลน์ —
-          ข้อมูลบางส่วนอาจไม่เป็นปัจจุบันจนกว่าจะเชื่อมต่ออินเทอร์เน็ตได้อีกครั้ง
+          <IconAlertTriangle size={16} />
+          <span>
+            คุณกำลังออฟไลน์ —
+            ข้อมูลบางส่วนอาจไม่เป็นปัจจุบันจนกว่าจะเชื่อมต่ออินเทอร์เน็ตได้อีกครั้ง
+          </span>
         </div>
       )}
       {actionPopup && (
         <div className="action-popup-overlay" role="status" aria-live="polite">
           <div className="action-popup-card">
             <div className={`action-popup-circle ${actionPopup.phase}`}>
-              {actionPopup.phase === 'success' && (
-                <svg
-                  width="28"
-                  height="28"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M5 13l4 4L19 7" />
-                </svg>
-              )}
+              {actionPopup.phase === 'success' && <IconCheck size={26} />}
             </div>
             <div className="action-popup-msg">{actionPopup.message}</div>
           </div>
@@ -545,12 +542,10 @@ function App() {
           role={toast.type === 'error' ? 'alert' : 'status'}
           aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
         >
-          <span>
-            {toast.type === 'success' && '✅ '}
-            {toast.type === 'error' && '❌ '}
-            {toast.type === 'warning' && '⚠️ '}
-            {toast.message}
-          </span>
+          {toast.type === 'success' && <IconCheckCircle size={18} />}
+          {toast.type === 'error' && <IconAlertCircle size={18} />}
+          {toast.type === 'warning' && <IconAlertTriangle size={18} />}
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -583,6 +578,7 @@ function App() {
           {route.page === 'inventory' && user && (
             <InventoryPage
               items={items}
+              loading={itemsLoading}
               userName={user.displayName}
               onSelectItem={(itemId) => goTo({ page: 'item-detail', itemId })}
             />

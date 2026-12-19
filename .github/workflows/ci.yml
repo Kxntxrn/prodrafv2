@@ -45,6 +45,8 @@ jobs:
         run: node --check backend/make-admin.js && node --check functions/index.js
 
       - name: Build frontend
+        env:
+          VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
         run: npm --prefix frontend run build
 
       - name: Check Firebase deploy secret

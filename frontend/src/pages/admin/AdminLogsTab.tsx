@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { IconFileText, IconSearch } from '../../components/Icons';
 import type { AuditLog } from '../../lib/db';
 import { formatDate } from '../../utils/format';
 
@@ -22,17 +23,23 @@ export function AdminLogsTab({ auditLogs }: AdminLogsTabProps) {
   return (
     <div>
       <div className="table-toolbar">
-        <h3 style={{ fontSize: '16px', fontWeight: 600 }}>
-          🪵 บันทึกกิจกรรมระบบ ({filteredLogs.length})
+        <h3 className="inline-icon" style={{ fontSize: '15px', fontWeight: 600 }}>
+          <IconFileText size={16} />
+          <span className="tabular-nums">บันทึกกิจกรรมระบบ ({filteredLogs.length})</span>
         </h3>
-        <input
-          type="text"
-          className="search-input"
-          style={{ maxWidth: '320px' }}
-          placeholder="ค้นหากิจกรรม รายละเอียด หรือผู้ดำเนินการ..."
-          value={logSearch}
-          onChange={(e) => setLogSearch(e.target.value)}
-        />
+        <div className="search-input-wrap" style={{ maxWidth: '320px' }}>
+          <span className="search-input-icon" aria-hidden="true">
+            <IconSearch size={16} />
+          </span>
+          <input
+            type="search"
+            className="search-input"
+            placeholder="ค้นหากิจกรรม รายละเอียด หรือผู้ดำเนินการ..."
+            aria-label="ค้นหาบันทึกกิจกรรม"
+            value={logSearch}
+            onChange={(e) => setLogSearch(e.target.value)}
+          />
+        </div>
       </div>
       {filteredLogs.length === 0 ? (
         <div className="empty-state">

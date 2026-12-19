@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { IconDownload } from '../../components/Icons';
 import type { Borrowing } from '../../lib/db';
 import {
   downloadCsv,
@@ -104,7 +105,8 @@ export function AdminRequestsTab({
         </div>
         {filteredBorrowings.length > 0 && (
           <button type="button" className="btn-sm btn-edit" onClick={handleExportCsv}>
-            📥 Export CSV
+            <IconDownload size={14} />
+            <span>Export CSV</span>
           </button>
         )}
       </div>

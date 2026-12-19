@@ -1,4 +1,18 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import {
+  IconBarChart,
+  IconDownload,
+  IconFileText,
+  IconInbox,
+  IconMapPin,
+  IconPackage,
+  IconQr,
+  IconScan,
+  IconShield,
+  IconTag,
+  IconUpload,
+  IconX,
+} from '../components/Icons';
 import type { AuditLog, Borrowing, Item, Unit } from '../lib/db';
 import {
   completeUnitMaintenance,
@@ -46,10 +60,10 @@ interface ScanResultState {
 }
 
 const STATUS_LABEL: Record<Unit['status'], string> = {
-  available: '🟢 ว่าง',
-  borrowed: '🟡 ถูกยืม',
-  maintenance: '🔧 ซ่อมบำรุง',
-  lost: '🔴 สูญหาย',
+  available: 'ว่าง',
+  borrowed: 'ถูกยืม',
+  maintenance: 'ซ่อมบำรุง',
+  lost: 'สูญหาย',
 };
 
 export function AdminPage({
@@ -197,18 +211,22 @@ export function AdminPage({
     <div className="admin-layout">
       <div className="page-header" style={{ marginBottom: '12px' }}>
         <div>
-          <h1 className="page-title">🛡️ แผงควบคุมผู้ดูแลระบบ (Admin Console)</h1>
+          <h1 className="page-title">
+            <IconShield size={22} />
+            <span>แผงควบคุมผู้ดูแลระบบ</span>
+          </h1>
           <p className="page-subtitle">
-            จัดการรายการพัสดุ อนุมัติการยืม และตรวจสอบระบบ/Log ประวัติกิจกรรม
+            จัดการรายการพัสดุ อนุมัติการยืม และตรวจสอบบันทึกกิจกรรมของระบบ
           </p>
         </div>
         <button
           type="button"
           className="form-submit-btn"
-          style={{ width: 'auto', padding: '10px 18px', alignSelf: 'center' }}
+          style={{ width: 'auto', padding: '9px 16px', alignSelf: 'center' }}
           onClick={() => setShowQRScanner(true)}
         >
-          📷 สแกน QR Code
+          <IconScan size={16} />
+          <span>สแกน QR Code</span>
         </button>
       </div>
 
@@ -218,29 +236,35 @@ export function AdminPage({
           className={`tab-btn ${adminTab === 'overview' ? 'active' : ''}`}
           onClick={() => setAdminTab('overview')}
         >
-          📊 ภาพรวม
+          <IconBarChart size={15} />
+          <span>ภาพรวม</span>
         </button>
         <button
           type="button"
           className={`tab-btn ${adminTab === 'requests' ? 'active' : ''}`}
           onClick={() => setAdminTab('requests')}
         >
-          📥 รายการยืม-คืน ({activeBorrowCount}
-          {overdueCount > 0 ? ` · เกินกำหนด ${overdueCount}` : ''})
+          <IconInbox size={15} />
+          <span className="tabular-nums">
+            รายการยืม-คืน ({activeBorrowCount}
+            {overdueCount > 0 ? ` · เกินกำหนด ${overdueCount}` : ''})
+          </span>
         </button>
         <button
           type="button"
           className={`tab-btn ${adminTab === 'inventory' ? 'active' : ''}`}
           onClick={() => setAdminTab('inventory')}
         >
-          📦 จัดการคลังอุปกรณ์ ({items.length})
+          <IconPackage size={15} />
+          <span className="tabular-nums">จัดการคลังอุปกรณ์ ({items.length})</span>
         </button>
         <button
           type="button"
           className={`tab-btn ${adminTab === 'logs' ? 'active' : ''}`}
           onClick={() => setAdminTab('logs')}
         >
-          🪵 บันทึกประวัติ (Audit logs)
+          <IconFileText size={15} />
+          <span>บันทึกประวัติ</span>
         </button>
       </div>
 
@@ -306,14 +330,17 @@ export function AdminPage({
         >
           <div className="modal-content" style={{ maxWidth: '420px' }}>
             <div className="modal-header">
-              <h3 className="modal-title">🔲 ผลการสแกน QR Code</h3>
+              <h3 className="modal-title">
+                <IconQr size={17} />
+                <span>ผลการสแกน QR Code</span>
+              </h3>
               <button
                 type="button"
                 className="close-btn"
                 aria-label="ปิด"
                 onClick={() => setScanResult(null)}
               >
-                ×
+                <IconX size={18} />
               </button>
             </div>
 
@@ -348,17 +375,27 @@ export function AdminPage({
                     {scanResult.unit.serial}
                   </div>
                   <div
+                    className="inline-icon"
                     style={{
-                      fontSize: '14px',
+                      fontSize: '13.5px',
                       color: 'var(--color-text-secondary)',
                       marginTop: '4px',
                     }}
                   >
-                    📦 {scanResult.itemName}
+                    <IconPackage size={14} />
+                    <span>{scanResult.itemName}</span>
                   </div>
                   {scanResult.unit.location && (
-                    <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-                      📍 {scanResult.unit.location}
+                    <div
+                      className="inline-icon"
+                      style={{
+                        fontSize: '13px',
+                        color: 'var(--color-text-secondary)',
+                        marginTop: '2px',
+                      }}
+                    >
+                      <IconMapPin size={13} />
+                      <span>{scanResult.unit.location}</span>
                     </div>
                   )}
                   <div style={{ marginTop: '10px' }}>
@@ -371,6 +408,7 @@ export function AdminPage({
                             : 'status-badge maintenance'
                       }
                     >
+                      <span className="status-dot" aria-hidden="true" />
                       {STATUS_LABEL[scanResult.unit.status]}
                     </span>
                   </div>
@@ -403,7 +441,8 @@ export function AdminPage({
                       disabled={updatingScanUnit}
                       onClick={() => handleQuickUnitAction('checkout')}
                     >
-                      📤 บันทึกรับของ
+                      <IconUpload size={14} />
+                      <span>บันทึกรับของ</span>
                     </button>
                   )}
                   {scanResult.unit.status === 'borrowed' && (
@@ -413,7 +452,8 @@ export function AdminPage({
                       disabled={updatingScanUnit}
                       onClick={() => handleQuickUnitAction('return')}
                     >
-                      📥 บันทึกคืนของ
+                      <IconDownload size={14} />
+                      <span>บันทึกคืนของ</span>
                     </button>
                   )}
                   <button
@@ -425,7 +465,8 @@ export function AdminPage({
                       setScanResult(null);
                     }}
                   >
-                    🏷️ จัดการ Units
+                    <IconTag size={14} />
+                    <span>จัดการ Units</span>
                   </button>
                   <button
                     type="button"

@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { IconFileText, IconPlus, IconSearch, IconTag, IconUpload } from '../../components/Icons';
 import type { Item } from '../../lib/db';
 import {
   downloadCsv,
@@ -74,23 +75,30 @@ export function AdminInventoryTab({
   return (
     <div>
       <div className="table-toolbar">
-        <input
-          type="text"
-          className="search-input"
-          style={{ maxWidth: '320px' }}
-          placeholder="ค้นหาชื่อสินค้า หมวดหมู่ หรือสถานที่..."
-          value={inventorySearch}
-          onChange={(e) => setInventorySearch(e.target.value)}
-        />
+        <div className="search-input-wrap" style={{ maxWidth: '320px' }}>
+          <span className="search-input-icon" aria-hidden="true">
+            <IconSearch size={16} />
+          </span>
+          <input
+            type="search"
+            className="search-input"
+            placeholder="ค้นหาชื่อสินค้า หมวดหมู่ หรือสถานที่..."
+            aria-label="ค้นหาสินค้าในคลัง"
+            value={inventorySearch}
+            onChange={(e) => setInventorySearch(e.target.value)}
+          />
+        </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" className="btn-sm btn-edit" onClick={handleDownloadCsvTemplate}>
-            📄 ไฟล์ตัวอย่าง CSV
+            <IconFileText size={14} />
+            <span>ไฟล์ตัวอย่าง CSV</span>
           </button>
           <label
             className="btn-sm btn-edit"
             style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
-            📤 Import CSV
+            <IconUpload size={14} />
+            <span>Import CSV</span>
             <input
               type="file"
               accept=".csv,text/csv"
@@ -101,10 +109,11 @@ export function AdminInventoryTab({
           <button
             type="button"
             className="form-submit-btn"
-            style={{ width: 'auto', padding: '8px 18px', minHeight: '36px' }}
+            style={{ width: 'auto', padding: '7px 14px', minHeight: '34px', fontSize: '13px' }}
             onClick={onAddItem}
           >
-            ➕ เพิ่มอุปกรณ์ใหม่
+            <IconPlus size={15} />
+            <span>เพิ่มอุปกรณ์ใหม่</span>
           </button>
         </div>
       </div>
@@ -195,7 +204,8 @@ export function AdminInventoryTab({
                       className="btn-sm btn-approve"
                       onClick={() => onManageUnits(item)}
                     >
-                      🏷️ Units / QR
+                      <IconTag size={13} />
+                      <span>Units / QR</span>
                     </button>
                     <button
                       type="button"

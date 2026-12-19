@@ -14,6 +14,7 @@ import {
 } from '../lib/db';
 import { escapeHtml } from '../utils/format';
 import { ConfirmModal } from './ConfirmModal';
+import { IconQr, IconTag, IconX } from './Icons';
 import { QRCodeCard } from './QRCodeCard';
 
 interface UnitsModalProps {
@@ -25,10 +26,10 @@ interface UnitsModalProps {
 }
 
 const STATUS_OPTIONS: { value: Unit['status']; label: string }[] = [
-  { value: 'available', label: '🟢 ว่าง' },
-  { value: 'borrowed', label: '🟡 ถูกยืม' },
-  { value: 'maintenance', label: '🔧 ซ่อมบำรุง' },
-  { value: 'lost', label: '🔴 สูญหาย' },
+  { value: 'available', label: 'ว่าง' },
+  { value: 'borrowed', label: 'ถูกยืม' },
+  { value: 'maintenance', label: 'ซ่อมบำรุง' },
+  { value: 'lost', label: 'สูญหาย' },
 ];
 
 function StatusBadge({ status }: { status: Unit['status'] }) {
@@ -39,7 +40,12 @@ function StatusBadge({ status }: { status: Unit['status'] }) {
       : status === 'lost'
         ? 'status-badge unavailable'
         : 'status-badge maintenance';
-  return <span className={cls}>{opt?.label ?? status}</span>;
+  return (
+    <span className={cls}>
+      <span className="status-dot" aria-hidden="true" />
+      {opt?.label ?? status}
+    </span>
+  );
 }
 
 export function UnitsModal({
@@ -273,10 +279,12 @@ export function UnitsModal({
       >
         <div className="modal-header">
           <h3 className="modal-title">
-            🏷️ Units ของ {item.name}
+            <IconTag size={17} />
+            <span>Units ของ {item.name}</span>
             <span
+              className="tabular-nums"
               style={{
-                marginLeft: '10px',
+                marginLeft: '6px',
                 fontSize: '13px',
                 fontWeight: 400,
                 color: 'var(--color-text-secondary)',
@@ -286,7 +294,7 @@ export function UnitsModal({
             </span>
           </h3>
           <button type="button" className="close-btn" aria-label="ปิด" onClick={onClose}>
-            ×
+            <IconX size={18} />
           </button>
         </div>
 
@@ -509,10 +517,12 @@ export function UnitsModal({
                       ))}
                     </select>
                     <button
+                      type="button"
                       className="btn-sm btn-edit"
                       onClick={() => setExpandedQR(expandedQR === unit._id ? null : unit._id)}
                     >
-                      {expandedQR === unit._id ? 'ซ่อน QR' : '🔲 QR Code'}
+                      <IconQr size={13} />
+                      <span>{expandedQR === unit._id ? 'ซ่อน QR' : 'QR Code'}</span>
                     </button>
                     <button className="btn-sm btn-delete" onClick={() => handleDelete(unit)}>
                       ลบ

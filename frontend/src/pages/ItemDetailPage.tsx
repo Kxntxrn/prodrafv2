@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { IconArrowLeft, IconMapPin, IconQr } from '../components/Icons';
 import { listUnits, type Borrowing, type Item, type Unit } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
 import { getCategoryLabel, parseSerialNumbers, sanitizeImageUrl } from '../utils/format';
@@ -123,27 +124,19 @@ export function ItemDetailPage({
   return (
     <div>
       <button type="button" className="back-link" onClick={onBack}>
-        ← กลับไปหน้ารายการสินค้า
+        <IconArrowLeft size={16} />
+        <span>กลับไปหน้าคลังอุปกรณ์</span>
       </button>
 
       {scannedUnit && (
-        <div
-          style={{
-            marginBottom: '20px',
-            padding: '16px 20px',
-            background: 'var(--color-primary-soft)',
-            border: '1px solid var(--border-strong)',
-            borderRadius: 'var(--radius-md)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '12px',
-          }}
-        >
+        <div className="unit-qr-banner">
           <div>
-            <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-              เปิดจาก QR Code ประจำชิ้น
+            <div
+              className="inline-icon"
+              style={{ fontSize: '12px', color: 'var(--color-primary-dark)', fontWeight: 500 }}
+            >
+              <IconQr size={14} />
+              <span>เปิดจาก QR Code ประจำชิ้น</span>
             </div>
             <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--color-text-primary)' }}>
               {scannedUnit.serial}
@@ -160,10 +153,12 @@ export function ItemDetailPage({
                     : 'status-badge maintenance'
               }
             >
+              <span className="status-dot" aria-hidden="true" />
               {UNIT_STATUS_LABEL[scannedUnit.status]}
             </span>
             {activeBorrowingForUnit && (
               <button
+                type="button"
                 className="btn-sm btn-approve"
                 disabled={loading}
                 onClick={() => setShowReturnModal(true)}
@@ -192,8 +187,9 @@ export function ItemDetailPage({
               className={
                 item.availableQuantity > 0 ? 'status-badge available' : 'status-badge unavailable'
               }
-              style={{ fontSize: '13px', padding: '4px 12px' }}
+              style={{ fontSize: '12.5px', padding: '4px 11px' }}
             >
+              <span className="status-dot" aria-hidden="true" />
               {item.availableQuantity > 0 ? 'พร้อมให้ยืม' : 'หมดชั่วคราว'}
             </span>
           </div>
@@ -216,7 +212,10 @@ export function ItemDetailPage({
             </div>
             <div className="item-detail-item">
               <span className="item-detail-label">สถานที่จัดเก็บ</span>
-              <span className="item-detail-val">{item.location || 'ไม่ได้ระบุ'}</span>
+              <span className="item-detail-val inline-icon">
+                <IconMapPin size={14} />
+                <span>{item.location || 'ไม่ได้ระบุ'}</span>
+              </span>
             </div>
             <div className="item-detail-item">
               <span className="item-detail-label">จำนวนสินค้าคงเหลือ</span>
@@ -248,22 +247,9 @@ export function ItemDetailPage({
                 {units.map((u) => (
                   <div
                     key={u._id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      background:
-                        u._id === selectedUnitId ? 'var(--color-primary-soft)' : 'var(--bg-subtle)',
-                      border:
-                        u._id === selectedUnitId
-                          ? '1px solid var(--color-primary)'
-                          : '1px solid var(--border-color)',
-                      fontSize: '13px',
-                    }}
+                    className={`unit-row ${u._id === selectedUnitId ? 'selected' : ''}`}
                   >
-                    <span>
+                    <span className="tabular-nums" style={{ fontWeight: 500 }}>
                       {u.serial}
                       {u.location ? ` · ${u.location}` : ''}
                     </span>
@@ -276,6 +262,7 @@ export function ItemDetailPage({
                             : 'status-badge maintenance'
                       }
                     >
+                      <span className="status-dot" aria-hidden="true" />
                       {UNIT_STATUS_LABEL[u.status]}
                     </span>
                   </div>

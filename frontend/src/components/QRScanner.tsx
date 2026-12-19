@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import jsQR from 'jsqr';
 import { decodeQrContent } from '../lib/db';
+import { IconCameraOff, IconScan, IconX } from './Icons';
 
 export interface QRScanResult {
   itemId: string;
@@ -141,9 +142,12 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
     <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="สแกน QR Code">
       <div className="modal-content" style={{ maxWidth: '420px' }}>
         <div className="modal-header">
-          <h3 className="modal-title">📷 สแกน QR Code</h3>
+          <h3 className="modal-title">
+            <IconScan size={17} />
+            <span>สแกน QR Code</span>
+          </h3>
           <button type="button" className="close-btn" aria-label="ปิด" onClick={handleClose}>
-            ×
+            <IconX size={18} />
           </button>
         </div>
 
@@ -152,11 +156,11 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
             style={{
               padding: '20px',
               textAlign: 'center',
-              color: 'var(--color-danger, #c62828)',
+              color: 'var(--color-danger)',
             }}
           >
-            <div style={{ fontSize: '32px', marginBottom: '10px' }} aria-hidden="true">
-              📵
+            <div style={{ marginBottom: '10px', display: 'flex', justifyContent: 'center' }}>
+              <IconCameraOff size={32} />
             </div>
             <p style={{ fontSize: '14px' }}>{cameraError}</p>
           </div>
@@ -177,7 +181,7 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
                 fontSize: '13px',
               }}
             >
-              🔲 จัดให้ QR Code อยู่กลางเฟรม...
+              จัดให้ QR Code อยู่กลางเฟรมเพื่อสแกนอัตโนมัติ
             </div>
           </div>
         )}
