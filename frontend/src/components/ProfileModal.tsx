@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { AppUser } from '../lib/db';
 
 interface ProfileModalProps {
@@ -13,6 +13,14 @@ export function ProfileModal({ user, loading, onClose, onSave }: ProfileModalPro
   const [phone, setPhone] = useState(user.phone ?? '');
   const [department, setDepartment] = useState(user.department ?? '');
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [loading, onClose]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!displayName.trim()) return;
@@ -20,11 +28,11 @@ export function ProfileModal({ user, loading, onClose, onSave }: ProfileModalPro
   };
 
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="ข้อมูลโปรไฟล์ผู้ใช้">
       <div className="modal-content" style={{ maxWidth: '440px' }}>
         <div className="modal-header">
           <h3 className="modal-title">ข้อมูลโปรไฟล์ผู้ใช้</h3>
-          <button className="close-btn" onClick={onClose}>
+          <button type="button" className="close-btn" aria-label="ปิด" onClick={onClose}>
             ×
           </button>
         </div>

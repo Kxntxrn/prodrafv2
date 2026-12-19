@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 interface ReturnConditionModalProps {
   itemLabel: string;
@@ -16,6 +16,14 @@ export function ReturnConditionModal({
   const [condition, setCondition] = useState<'normal' | 'damaged'>('normal');
   const [note, setNote] = useState('');
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [loading, onClose]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (condition === 'damaged' && !note.trim()) return;
@@ -23,11 +31,16 @@ export function ReturnConditionModal({
   };
 
   return (
-    <div className="modal-overlay">
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="ตรวจสภาพก่อนคืนอุปกรณ์"
+    >
       <div className="modal-content" style={{ maxWidth: '440px' }}>
         <div className="modal-header">
           <h3 className="modal-title">ตรวจสภาพก่อนคืนอุปกรณ์</h3>
-          <button className="close-btn" onClick={onClose}>
+          <button type="button" className="close-btn" aria-label="ปิด" onClick={onClose}>
             ×
           </button>
         </div>

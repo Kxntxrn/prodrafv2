@@ -1,0 +1,237 @@
+import { useState, type ChangeEvent } from 'react';
+import { ConfirmModal } from '../../components/ConfirmModal';
+import type { Item } from '../../lib/db';
+import {
+  downloadCsv,
+  getCategoryLabel,
+  parseItemsCsv,
+  type CsvImportItemRow,
+} from '../../utils/format';
+
+interface AdminInventoryTabProps {
+  items: Item[];
+  onAddItem: () => void;
+  onEditItem: (item: Item) => void;
+  onDeleteItem: (id: string) => void;
+  onManageUnits: (item: Item) => void;
+  onImportCsv: (rows: CsvImportItemRow[]) => Promise<void>;
+  onToast: (message: string, type: 'success' | 'error' | 'warning') => void;
+}
+
+export function AdminInventoryTab({
+  items,
+  onAddItem,
+  onEditItem,
+  onDeleteItem,
+  onManageUnits,
+  onImportCsv,
+  onToast,
+}: AdminInventoryTabProps) {
+  const [inventorySearch, setInventorySearch] = useState('');
+  const [pendingCsvRows, setPendingCsvRows] = useState<CsvImportItemRow[] | null>(null);
+
+  const filteredInventory = items.filter((item) => {
+    const q = inventorySearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.name.toLowerCase().includes(q) ||
+      getCategoryLabel(item.category).toLowerCase().includes(q) ||
+      item.category.toLowerCase().includes(q) ||
+      (item.location && item.location.toLowerCase().includes(q)) ||
+      (item.description && item.description.toLowerCase().includes(q))
+    );
+  });
+
+  const handleDownloadCsvTemplate = () => {
+    downloadCsv(
+      'qrdiwa-import-template.csv',
+      ['ชื่อสินค้า', 'หมวดหมู่', 'จำนวน', 'หน่วยนับ', 'สถานที่', 'รายละเอียด'],
+      [
+        ['ไมโครโฟนไร้สาย', 'device', '3', 'ชุด', 'ห้องโสตชั้น 2', 'พร้อมแบตเตอรี่สำรอง'],
+        ['ไขควงชุดซ่อม', 'tool', '5', 'ชุด', 'ตู้ช่างชั้น 1', 'หัวแฉกและหัวแบน'],
+      ],
+    );
+    onToast('ดาวน์โหลดไฟล์ตัวอย่าง CSV แล้ว', 'success');
+  };
+
+  const handleCsvFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rows = parseItemsCsv(text);
+      if (rows.length === 0) {
+        onToast('ไม่พบรายการอุปกรณ์ในไฟล์ CSV', 'warning');
+        return;
+      }
+      setPendingCsvRows(rows);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'อ่านไฟล์ CSV ไม่สำเร็จ', 'error');
+    }
+  };
+
+  return (
+    <div>
+      <div className="table-toolbar">
+        <input
+          type="text"
+          className="search-input"
+          style={{ maxWidth: '320px' }}
+          placeholder="ค้นหาชื่อสินค้า หมวดหมู่ หรือสถานที่..."
+          value={inventorySearch}
+          onChange={(e) => setInventorySearch(e.target.value)}
+        />
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button type="button" className="btn-sm btn-edit" onClick={handleDownloadCsvTemplate}>
+            📄 ไฟล์ตัวอย่าง CSV
+          </button>
+          <label
+            className="btn-sm btn-edit"
+            style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+          >
+            📤 Import CSV
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleCsvFileChange}
+              style={{ display: 'none' }}
+            />
+          </label>
+          <button
+            type="button"
+            className="form-submit-btn"
+            style={{ width: 'auto', padding: '8px 18px', minHeight: '36px' }}
+            onClick={onAddItem}
+          >
+            ➕ เพิ่มอุปกรณ์ใหม่
+          </button>
+        </div>
+      </div>
+
+      <div className="table-container">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>ชื่อพัสดุ</th>
+              <th>หมวดหมู่</th>
+              <th>คงเหลือ / ทั้งหมด</th>
+              <th>สถานที่จัดเก็บ</th>
+              <th>สถานะ</th>
+              <th>การจัดการ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredInventory.map((item) => (
+              <tr
+                key={item._id}
+                style={item.name === 'เอสแดง' ? { background: 'var(--bg-subtle)' } : {}}
+              >
+                <td>
+                  <div
+                    style={{
+                      fontWeight: 600,
+                      color: 'var(--color-text-primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    {item.name}
+                    {item.name === 'เอสแดง' && (
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          background: 'var(--color-primary)',
+                          color: '#ffffff',
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                        }}
+                      >
+                        MOCK UP
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      color: 'var(--color-text-secondary)',
+                      maxWidth: '280px',
+                      textOverflow: 'ellipsis',
+                      overflow: 'hidden',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {item.description || 'ไม่มีรายละเอียด'}
+                  </div>
+                </td>
+                <td>{getCategoryLabel(item.category)}</td>
+                <td>
+                  <span style={{ fontWeight: 600 }}>{item.availableQuantity}</span> /{' '}
+                  {item.totalQuantity} {item.unit}
+                </td>
+                <td>{item.location || '-'}</td>
+                <td>
+                  <span
+                    className={
+                      item.status === 'active'
+                        ? 'status-badge available'
+                        : item.status === 'maintenance'
+                          ? 'status-badge maintenance'
+                          : 'status-badge unavailable'
+                    }
+                  >
+                    {item.status === 'active'
+                      ? 'ใช้งานปกติ'
+                      : item.status === 'maintenance'
+                        ? 'ซ่อมบำรุง'
+                        : 'เลิกใช้งาน'}
+                  </span>
+                </td>
+                <td>
+                  <div className="action-buttons">
+                    <button
+                      type="button"
+                      className="btn-sm btn-approve"
+                      onClick={() => onManageUnits(item)}
+                    >
+                      🏷️ Units / QR
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-sm btn-edit"
+                      onClick={() => onEditItem(item)}
+                    >
+                      แก้ไข
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-sm btn-delete"
+                      onClick={() => onDeleteItem(item._id)}
+                    >
+                      ลบ
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {pendingCsvRows && (
+        <ConfirmModal
+          title="ยืนยันการนำเข้า CSV"
+          message={`พบอุปกรณ์ ${pendingCsvRows.length} รายการ ยืนยันนำเข้าและสร้าง QR Code อัตโนมัติหรือไม่?`}
+          confirmLabel="นำเข้าข้อมูล"
+          onCancel={() => setPendingCsvRows(null)}
+          onConfirm={async () => {
+            const rows = pendingCsvRows;
+            setPendingCsvRows(null);
+            await onImportCsv(rows);
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -49,7 +49,11 @@ export function Navbar({
     <>
       <header className="navbar">
         <div className="navbar-container">
-          <div className="nav-brand" onClick={() => onNavigate({ page: 'inventory' })}>
+          <button
+            type="button"
+            className="nav-brand"
+            onClick={() => onNavigate({ page: 'inventory' })}
+          >
             <div className="nav-brand-icon" aria-hidden="true">
               <svg
                 width="16"
@@ -65,10 +69,10 @@ export function Navbar({
                 <path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 19h2v2h-2zM19 14h2v2h-2z" />
               </svg>
             </div>
-            <div>
+            <span>
               QR<span className="nav-brand-highlight">diwa</span>
-            </div>
-          </div>
+            </span>
+          </button>
 
           <div className="nav-user-actions">
             <button

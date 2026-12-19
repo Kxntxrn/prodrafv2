@@ -24,13 +24,20 @@ import {
 } from './lib/db';
 import { Navbar, SidebarNav, type AppNotification } from './components/Navbar';
 import { InventoryPage } from './pages/InventoryPage';
-import { ItemDetailPage } from './pages/ItemDetailPage';
 import { LoginPage } from './pages/LoginPage';
-import { MyBorrowingsPage } from './pages/MyBorrowingsPage';
 import { getOverdueDays, type CsvImportItemRow } from './utils/format';
 import { navigateTo, parseHashRoute, type AppRoute } from './utils/router';
 
+const ItemDetailPage = lazy(() =>
+  import('./pages/ItemDetailPage').then((m) => ({ default: m.ItemDetailPage })),
+);
+const MyBorrowingsPage = lazy(() =>
+  import('./pages/MyBorrowingsPage').then((m) => ({ default: m.MyBorrowingsPage })),
+);
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const ConfirmModal = lazy(() =>
+  import('./components/ConfirmModal').then((m) => ({ default: m.ConfirmModal })),
+);
 const ItemModal = lazy(() =>
   import('./components/ItemModal').then((m) => ({ default: m.ItemModal })),
 );
@@ -63,6 +70,10 @@ function App() {
     message: string;
   } | null>(null);
   const popupTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
   const [toast, setToast] = useState<{
     message: string;
     type: 'success' | 'error' | 'warning';
@@ -70,16 +81,36 @@ function App() {
 
   const [showItemModal, setShowItemModal] = useState(false);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
+  const [pendingDeleteItem, setPendingDeleteItem] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showGlobalScanner, setShowGlobalScanner] = useState(false);
 
   const showToast = useCallback(
     (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       setToast({ message, type });
-      setTimeout(() => setToast(null), 3500);
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, 3500);
     },
     [],
   );
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const runWithPopup = useCallback(
     async (
@@ -457,14 +488,20 @@ function App() {
     }
   };
 
-  const handleDeleteItem = async (id: string) => {
+  const handleDeleteItem = (id: string) => {
     if (!user) return;
-    if (!confirm('คุณต้องการลบสินค้านี้ใช่หรือไม่?')) return;
     const target = items.find((item) => item._id === id);
+    setPendingDeleteItem({ id, name: target?.name || id });
+  };
+
+  const confirmDeleteItem = async () => {
+    if (!user || !pendingDeleteItem) return;
+    const { id, name } = pendingDeleteItem;
+    setPendingDeleteItem(null);
     const ok = await runWithPopup(
       'กำลังลบอุปกรณ์...',
       'ลบอุปกรณ์เรียบร้อยแล้ว',
-      () => removeItem(id, target?.name || id, user.email),
+      () => removeItem(id, name, user.email),
       'ไม่สามารถลบสินค้าได้',
     );
     if (ok) void fetchAdminData();
@@ -472,6 +509,12 @@ function App() {
 
   return (
     <div className="app-container">
+      {!isOnline && (
+        <div className="offline-banner" role="status" aria-live="polite">
+          ⚠️ คุณกำลังออฟไลน์ —
+          ข้อมูลบางส่วนอาจไม่เป็นปัจจุบันจนกว่าจะเชื่อมต่ออินเทอร์เน็ตได้อีกครั้ง
+        </div>
+      )}
       {actionPopup && (
         <div className="action-popup-overlay" role="status" aria-live="polite">
           <div className="action-popup-card">
@@ -497,7 +540,11 @@ function App() {
       )}
 
       {toast && (
-        <div className={`notification-toast ${toast.type}`}>
+        <div
+          className={`notification-toast ${toast.type}`}
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+        >
           <span>
             {toast.type === 'success' && '✅ '}
             {toast.type === 'error' && '❌ '}
@@ -542,26 +589,54 @@ function App() {
           )}
 
           {route.page === 'item-detail' && user && currentItem && (
-            <ItemDetailPage
-              key={`${currentItem._id}-${route.unitId ?? ''}`}
-              item={currentItem}
-              selectedUnitId={route.unitId}
-              myBorrowings={myBorrowings}
-              loading={loading}
-              onBack={() => goTo({ page: 'inventory' })}
-              onSubmitBorrow={handleBorrowSubmit}
-              onSelfReturn={handleSelfReturn}
-              onWarning={(msg) => showToast(msg, 'warning')}
-            />
+            <Suspense
+              fallback={
+                <div
+                  style={{
+                    padding: '32px',
+                    textAlign: 'center',
+                    color: 'var(--color-text-secondary)',
+                  }}
+                >
+                  กำลังโหลดรายละเอียดอุปกรณ์...
+                </div>
+              }
+            >
+              <ItemDetailPage
+                key={`${currentItem._id}-${route.unitId ?? ''}`}
+                item={currentItem}
+                selectedUnitId={route.unitId}
+                myBorrowings={myBorrowings}
+                loading={loading}
+                onBack={() => goTo({ page: 'inventory' })}
+                onSubmitBorrow={handleBorrowSubmit}
+                onSelfReturn={handleSelfReturn}
+                onWarning={(msg) => showToast(msg, 'warning')}
+              />
+            </Suspense>
           )}
 
           {route.page === 'my-borrowings' && user && (
-            <MyBorrowingsPage
-              borrowings={myBorrowings}
-              loading={loading}
-              onReturn={handleSelfReturn}
-              onExtend={handleExtendBorrow}
-            />
+            <Suspense
+              fallback={
+                <div
+                  style={{
+                    padding: '32px',
+                    textAlign: 'center',
+                    color: 'var(--color-text-secondary)',
+                  }}
+                >
+                  กำลังโหลดประวัติการยืม...
+                </div>
+              }
+            >
+              <MyBorrowingsPage
+                borrowings={myBorrowings}
+                loading={loading}
+                onReturn={handleSelfReturn}
+                onExtend={handleExtendBorrow}
+              />
+            </Suspense>
           )}
 
           {route.page === 'admin' && user?.role === 'admin' && (
@@ -622,6 +697,20 @@ function App() {
             loading={loading}
             onClose={() => setShowProfileModal(false)}
             onSave={handleSaveProfile}
+          />
+        </Suspense>
+      )}
+
+      {pendingDeleteItem && (
+        <Suspense fallback={null}>
+          <ConfirmModal
+            title="ยืนยันการลบอุปกรณ์"
+            message={`คุณต้องการลบ "${pendingDeleteItem.name}" และข้อมูล QR Code รายชิ้นทั้งหมดใช่หรือไม่?`}
+            confirmLabel="ลบอุปกรณ์"
+            danger
+            loading={loading}
+            onCancel={() => setPendingDeleteItem(null)}
+            onConfirm={confirmDeleteItem}
           />
         </Suspense>
       )}

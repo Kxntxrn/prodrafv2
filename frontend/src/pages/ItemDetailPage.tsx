@@ -122,9 +122,9 @@ export function ItemDetailPage({
 
   return (
     <div>
-      <div className="back-link" onClick={onBack}>
+      <button type="button" className="back-link" onClick={onBack}>
         ← กลับไปหน้ารายการสินค้า
-      </div>
+      </button>
 
       {scannedUnit && (
         <div

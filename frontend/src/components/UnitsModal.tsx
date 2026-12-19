@@ -13,6 +13,7 @@ import {
   type Unit,
 } from '../lib/db';
 import { escapeHtml } from '../utils/format';
+import { ConfirmModal } from './ConfirmModal';
 import { QRCodeCard } from './QRCodeCard';
 
 interface UnitsModalProps {
@@ -52,6 +53,7 @@ export function UnitsModal({
   const [loading, setLoading] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [expandedQR, setExpandedQR] = useState<string | null>(null);
+  const [pendingDeleteUnit, setPendingDeleteUnit] = useState<Unit | null>(null);
 
   // Add form state
   const [serial, setSerial] = useState('');
@@ -73,6 +75,15 @@ export function UnitsModal({
   useEffect(() => {
     fetchUnits();
   }, [fetchUnits]);
+
+  useEffect(() => {
+    if (pendingDeleteUnit) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [loading, onClose, pendingDeleteUnit]);
 
   const resetForm = () => {
     setSerial('');
@@ -116,8 +127,14 @@ export function UnitsModal({
     }
   };
 
-  const handleDelete = async (unit: Unit) => {
-    if (!confirm(`ลบ Unit "${unit.serial}" ใช่หรือไม่?`)) return;
+  const handleDelete = (unit: Unit) => {
+    setPendingDeleteUnit(unit);
+  };
+
+  const confirmDeleteUnit = async () => {
+    if (!pendingDeleteUnit) return;
+    const unit = pendingDeleteUnit;
+    setPendingDeleteUnit(null);
     setLoading(true);
     try {
       await deleteUnit(item._id, unit._id, actorEmail);
@@ -244,7 +261,12 @@ export function UnitsModal({
   };
 
   return (
-    <div className="modal-overlay">
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`จัดการ Units ของ ${item.name}`}
+    >
       <div
         className="modal-content"
         style={{ maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto' }}
@@ -263,7 +285,7 @@ export function UnitsModal({
               {units.length} ชิ้น · ว่าง {availableCount} ชิ้น
             </span>
           </h3>
-          <button className="close-btn" onClick={onClose}>
+          <button type="button" className="close-btn" aria-label="ปิด" onClick={onClose}>
             ×
           </button>
         </div>
@@ -516,6 +538,18 @@ export function UnitsModal({
           </div>
         )}
       </div>
+
+      {pendingDeleteUnit && (
+        <ConfirmModal
+          title="ยืนยันการลบ Unit"
+          message={`ต้องการลบ Unit "${pendingDeleteUnit.serial}" ใช่หรือไม่?`}
+          confirmLabel="ลบ Unit"
+          danger
+          loading={loading}
+          onCancel={() => setPendingDeleteUnit(null)}
+          onConfirm={confirmDeleteUnit}
+        />
+      )}
     </div>
   );
 }

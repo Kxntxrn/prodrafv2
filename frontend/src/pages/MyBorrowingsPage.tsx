@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { Borrowing } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
 import {
@@ -38,6 +38,15 @@ export function MyBorrowingsPage({
   const [extendingBorrow, setExtendingBorrow] = useState<Borrowing | null>(null);
   const [extendDate, setExtendDate] = useState('');
   const [extendReason, setExtendReason] = useState('');
+
+  useEffect(() => {
+    if (!extendingBorrow) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) setExtendingBorrow(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [extendingBorrow, loading]);
 
   const openExtendModal = (borrow: Borrowing) => {
     setExtendingBorrow(borrow);
@@ -173,11 +182,21 @@ export function MyBorrowingsPage({
       )}
 
       {extendingBorrow && (
-        <div className="modal-overlay">
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="เลื่อนวันกำหนดคืน"
+        >
           <div className="modal-content" style={{ maxWidth: '420px' }}>
             <div className="modal-header">
               <h3 className="modal-title">เลื่อนวันกำหนดคืน</h3>
-              <button className="close-btn" onClick={() => setExtendingBorrow(null)}>
+              <button
+                type="button"
+                className="close-btn"
+                aria-label="ปิด"
+                onClick={() => setExtendingBorrow(null)}
+              >
                 ×
               </button>
             </div>

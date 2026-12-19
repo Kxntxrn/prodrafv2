@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import jsQR from 'jsqr';
 import { decodeQrContent } from '../lib/db';
 
@@ -13,19 +13,30 @@ interface QRScannerProps {
   onClose: () => void;
 }
 
+const SCAN_INTERVAL_MS = 100;
+const MAX_DECODE_DIMENSION = 640;
+
 export function QRScanner({ onResult, onClose }: QRScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number>(0);
+  const lastScanRef = useRef<number>(0);
   const resolvedRef = useRef(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [manualInput, setManualInput] = useState('');
+  const [manualError, setManualError] = useState<string | null>(null);
 
   const stopStream = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   }, []);
+
+  const handleClose = useCallback(() => {
+    stopStream();
+    onClose();
+  }, [onClose, stopStream]);
 
   const handleResult = useCallback(
     (result: QRScanResult) => {
@@ -38,9 +49,17 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
   );
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleClose]);
+
+  useEffect(() => {
     let active = true;
 
-    function scanFrame() {
+    function scanFrame(timestamp: number) {
       if (!active || resolvedRef.current) return;
       const video = videoRef.current;
       const canvas = canvasRef.current;
@@ -48,24 +67,35 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
         rafRef.current = requestAnimationFrame(scanFrame);
         return;
       }
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = jsQR(imageData.data, imageData.width, imageData.height);
-      if (code?.data) {
-        const decoded = decodeQrContent(code.data);
-        if (decoded) {
-          handleResult(decoded);
-          return;
+      if (timestamp - lastScanRef.current >= SCAN_INTERVAL_MS) {
+        lastScanRef.current = timestamp;
+        const srcW = video.videoWidth;
+        const srcH = video.videoHeight;
+        const scale = Math.min(1, MAX_DECODE_DIMENSION / Math.max(srcW, srcH));
+        canvas.width = Math.max(1, Math.round(srcW * scale));
+        canvas.height = Math.max(1, Math.round(srcH * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height);
+          if (code?.data) {
+            const decoded = decodeQrContent(code.data);
+            if (decoded) {
+              handleResult(decoded);
+              return;
+            }
+          }
         }
       }
       rafRef.current = requestAnimationFrame(scanFrame);
     }
 
     async function startCamera() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (active) setCameraError('เบราว์เซอร์นี้ไม่รองรับการเปิดกล้อง กรุณากรอกรหัส QR ด้านล่าง');
+        return;
+      }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
@@ -81,7 +111,9 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
         }
         rafRef.current = requestAnimationFrame(scanFrame);
       } catch {
-        if (active) setCameraError('ไม่สามารถเข้าถึงกล้องได้ กรุณาอนุญาตการใช้งานกล้องก่อน');
+        if (active) {
+          setCameraError('ไม่สามารถเข้าถึงกล้องได้ กรุณาอนุญาตการใช้งานกล้องหรือกรอกรหัสด้านล่าง');
+        }
       }
     }
 
@@ -94,28 +126,39 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
     };
   }, [handleResult]);
 
+  const handleManualSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const decoded = decodeQrContent(manualInput);
+    if (!decoded) {
+      setManualError('รูปแบบลิงก์หรือรหัส QR ไม่ถูกต้อง');
+      return;
+    }
+    setManualError(null);
+    handleResult(decoded);
+  };
+
   return (
-    <div className="modal-overlay">
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="สแกน QR Code">
       <div className="modal-content" style={{ maxWidth: '420px' }}>
         <div className="modal-header">
           <h3 className="modal-title">📷 สแกน QR Code</h3>
-          <button
-            className="close-btn"
-            onClick={() => {
-              stopStream();
-              onClose();
-            }}
-          >
+          <button type="button" className="close-btn" aria-label="ปิด" onClick={handleClose}>
             ×
           </button>
         </div>
 
         {cameraError ? (
           <div
-            style={{ padding: '24px', textAlign: 'center', color: 'var(--color-error, #f87171)' }}
+            style={{
+              padding: '20px',
+              textAlign: 'center',
+              color: 'var(--color-danger, #c62828)',
+            }}
           >
-            <div style={{ fontSize: '36px', marginBottom: '12px' }}>📵</div>
-            <p>{cameraError}</p>
+            <div style={{ fontSize: '32px', marginBottom: '10px' }} aria-hidden="true">
+              📵
+            </div>
+            <p style={{ fontSize: '14px' }}>{cameraError}</p>
           </div>
         ) : (
           <div style={{ position: 'relative' }}>
@@ -138,6 +181,40 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
             </div>
           </div>
         )}
+
+        <form
+          onSubmit={handleManualSubmit}
+          style={{
+            marginTop: '16px',
+            paddingTop: '14px',
+            borderTop: '1px solid var(--border-color)',
+          }}
+        >
+          <label className="form-label" htmlFor="manual-qr-input">
+            หรือวางลิงก์ / กรอกรหัส QR ด้วยตนเอง
+          </label>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              id="manual-qr-input"
+              type="text"
+              className="form-input"
+              placeholder="วาง URL หรือ itemId::unitId::serial"
+              value={manualInput}
+              onChange={(e) => {
+                setManualInput(e.target.value);
+                if (manualError) setManualError(null);
+              }}
+            />
+            <button type="submit" className="btn-sm btn-approve" style={{ whiteSpace: 'nowrap' }}>
+              เปิดดู
+            </button>
+          </div>
+          {manualError && (
+            <p style={{ fontSize: '12px', color: 'var(--color-danger)', marginTop: '6px' }}>
+              {manualError}
+            </p>
+          )}
+        </form>
       </div>
     </div>
   );

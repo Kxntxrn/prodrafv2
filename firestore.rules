@@ -15,8 +15,8 @@ service cloud.firestore {
     //   - role: string (required, 'user' | 'admin'; 'user' on self-create, immutable for non-admins)
     //   - phone: string (optional, <= 40 chars)
     //   - department: string (optional, <= 120 chars)
-    //   - createdAt: string (optional, immutable for non-admins, <= 64 chars)
-    //   - updatedAt: string (optional, <= 64 chars)
+    //   - createdAt: string (optional, immutable for non-admins, ISO-8601 date/datetime 10..35 chars)
+    //   - updatedAt: string (optional, ISO-8601 date/datetime 10..35 chars)
     //
     // Collection: items
     // Document ID: {id}
@@ -30,8 +30,8 @@ service cloud.firestore {
     //   - location: string (optional, <= 200 chars)
     //   - imageUrl: string (optional, <= 150000 chars, '' | https:// | data:image/(jpeg|png|webp);base64,...)
     //   - status: string (required, 'active' | 'maintenance' | 'discontinued')
-    //   - createdAt: string (optional, <= 64 chars)
-    //   - updatedAt: string (optional, <= 64 chars)
+    //   - createdAt: string (optional, ISO-8601 date/datetime 10..35 chars)
+    //   - updatedAt: string (optional, ISO-8601 date/datetime 10..35 chars)
     //
     // Subcollection: items/{itemId}/units
     // Document ID: {unitId}
@@ -39,29 +39,29 @@ service cloud.firestore {
     //   - itemId: string (required, == parent itemId)
     //   - serial: string (required, 1..200 chars)
     //   - status: string (required, 'available' | 'borrowed' | 'maintenance' | 'lost')
-    //   - borrowedByUid: string (optional, 0..128 chars; set to borrower UID on borrow, cleared on return)
+    //   - borrowedByUid: string (optional, 0..128 chars; set to borrower UID on borrow, cleared on return; required match for non-admin return)
     //   - location: string (optional, <= 200 chars)
     //   - notes: string (optional, <= 1000 chars)
     //   - qrId: string (required, 1..128 chars)
-    //   - createdAt: string (required, 1..64 chars)
-    //   - updatedAt: string (optional, <= 64 chars)
+    //   - createdAt: string (required, ISO-8601 date/datetime 10..35 chars)
+    //   - updatedAt: string (optional, ISO-8601 date/datetime 10..35 chars)
     //
     // Collection: borrowings
     // Document ID: {id}
     // Fields:
     //   - userId: map (required, allowed keys: _id, firebaseUid, email, displayName, role, phone, department)
     //   - firebaseUid: string (required, == request.auth.uid on create, <= 128 chars)
-    //   - items: list (required, 1..50 items; items[0] validated for itemId, itemName, int quantity 1..100, optional serialNumber/condition)
-    //   - borrowDate: string (required, 1..64 chars)
-    //   - expectedReturnDate: string (required, 1..64 chars)
-    //   - actualReturnDate: string (optional, <= 64 chars; forbidden on create)
+    //   - items: list (required, size == 1 on create, 1..50 on update for legacy docs; items[0] validated for itemId, itemName, int quantity 1..100, optional serialNumber/condition)
+    //   - borrowDate: string (required, ISO-8601 date/datetime 10..35 chars)
+    //   - expectedReturnDate: string (required, ISO-8601 date/datetime 10..35 chars; >= borrowDate on non-admin extend)
+    //   - actualReturnDate: string (optional, ISO-8601 date/datetime 10..35 chars; forbidden on create; required on non-admin return)
     //   - reason: string (required, 1..1000 chars)
     //   - status: string (required, 'pending' | 'borrowed' on create; 'pending' | 'approved' | 'rejected' | 'borrowed' | 'returned' | 'overdue')
     //   - approvedBy: map (optional, allowed keys: _id, displayName, email; forbidden on create)
-    //   - approvedAt: string (optional, <= 64 chars; forbidden on create)
+    //   - approvedAt: string (optional, ISO-8601 date/datetime 10..35 chars; forbidden on create)
     //   - notes: string (optional, <= 1000 chars)
-    //   - createdAt: string (required, 1..64 chars)
-    //   - updatedAt: string (optional, <= 64 chars)
+    //   - createdAt: string (required, ISO-8601 date/datetime 10..35 chars)
+    //   - updatedAt: string (optional, ISO-8601 date/datetime 10..35 chars; required on non-admin return/extend)
     //
     // Collection: auditLogs
     // Document ID: {id}
@@ -69,7 +69,7 @@ service cloud.firestore {
     //   - action: string (required, 1..100 chars; non-admins restricted to LOGIN, SUBMIT_BORROW, AUTO_BORROW, AUTO_RETURN, RETURN_DAMAGED, EXTEND_BORROW)
     //   - details: string (required, 1..2000 chars)
     //   - performedBy: string (required, == auth token email, 1..254 chars)
-    //   - createdAt: string (required, 1..64 chars)
+    //   - createdAt: string (required, ISO-8601 date/datetime 10..35 chars)
     //
     // ===============================================================
 
@@ -105,6 +105,18 @@ service cloud.firestore {
       return !(field in data) || isValidString(data[field], minLen, maxLen);
     }
 
+    // Format check only (YYYY-MM-DD or full ISO-8601 datetime with optional fractional seconds and timezone).
+    function isValidIsoDate(val) {
+      return val is string
+        && val.size() >= 10
+        && val.size() <= 35
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2}))?$');
+    }
+
+    function isValidOptionalIsoDate(data, field) {
+      return !(field in data) || isValidIsoDate(data[field]);
+    }
+
     function isValidOptionalImageUrl(data) {
       return !('imageUrl' in data)
         || (isValidString(data.imageUrl, 0, 150000)
@@ -137,8 +149,8 @@ service cloud.firestore {
         && data.role in ['user', 'admin']
         && isValidOptionalString(data, 'phone', 0, 40)
         && isValidOptionalString(data, 'department', 0, 120)
-        && isValidOptionalString(data, 'createdAt', 1, 64)
-        && isValidOptionalString(data, 'updatedAt', 1, 64);
+        && isValidOptionalIsoDate(data, 'createdAt')
+        && isValidOptionalIsoDate(data, 'updatedAt');
     }
 
     function isValidItem(data) {
@@ -172,8 +184,8 @@ service cloud.firestore {
         && isValidOptionalString(data, 'location', 0, 200)
         && isValidOptionalImageUrl(data)
         && data.status in ['active', 'maintenance', 'discontinued']
-        && isValidOptionalString(data, 'createdAt', 1, 64)
-        && isValidOptionalString(data, 'updatedAt', 1, 64);
+        && isValidOptionalIsoDate(data, 'createdAt')
+        && isValidOptionalIsoDate(data, 'updatedAt');
     }
 
     function isValidUnit(data, itemId) {
@@ -196,8 +208,8 @@ service cloud.firestore {
         && isValidString(data.qrId, 1, 128)
         && isValidOptionalString(data, 'location', 0, 200)
         && isValidOptionalString(data, 'notes', 0, 1000)
-        && isValidString(data.createdAt, 1, 64)
-        && isValidOptionalString(data, 'updatedAt', 1, 64);
+        && isValidIsoDate(data.createdAt)
+        && isValidOptionalIsoDate(data, 'updatedAt');
     }
 
     function isValidBorrowing(data) {
@@ -264,9 +276,9 @@ service cloud.firestore {
         && data.items[0].quantity is int && data.items[0].quantity >= 1 && data.items[0].quantity <= 100
         && isValidOptionalString(data.items[0], 'serialNumber', 0, 200)
         && isValidOptionalString(data.items[0], 'condition', 0, 64)
-        && isValidString(data.borrowDate, 1, 64)
-        && isValidString(data.expectedReturnDate, 1, 64)
-        && isValidOptionalString(data, 'actualReturnDate', 1, 64)
+        && isValidIsoDate(data.borrowDate)
+        && isValidIsoDate(data.expectedReturnDate)
+        && isValidOptionalIsoDate(data, 'actualReturnDate')
         && isValidString(data.reason, 1, 1000)
         && data.status in ['pending', 'approved', 'rejected', 'borrowed', 'returned', 'overdue']
         && (!('approvedBy' in data) || (
@@ -276,10 +288,10 @@ service cloud.firestore {
           && isValidOptionalString(data.approvedBy, 'displayName', 0, 120)
           && isValidOptionalString(data.approvedBy, 'email', 1, 254)
         ))
-        && isValidOptionalString(data, 'approvedAt', 1, 64)
+        && isValidOptionalIsoDate(data, 'approvedAt')
         && isValidOptionalString(data, 'notes', 0, 1000)
-        && isValidString(data.createdAt, 1, 64)
-        && isValidOptionalString(data, 'updatedAt', 1, 64);
+        && isValidIsoDate(data.createdAt)
+        && isValidOptionalIsoDate(data, 'updatedAt');
     }
 
     function isValidAuditLog(data) {
@@ -288,7 +300,7 @@ service cloud.firestore {
         && isValidString(data.action, 1, 100)
         && isValidString(data.details, 1, 2000)
         && isValidString(data.performedBy, 1, 254)
-        && isValidString(data.createdAt, 1, 64);
+        && isValidIsoDate(data.createdAt);
     }
 
     // ===============================================================
@@ -315,13 +327,20 @@ service cloud.firestore {
     match /items/{id} {
       allow read: if signedIn();
       allow create: if isAdmin() && isValidItem(request.resource.data);
+      // Note: Migrating borrow/return to Cloud Functions (functions/index.js)
+      // allows removing non-admin writes to items and units entirely.
       allow update: if isValidItem(request.resource.data)
         && (isAdmin()
           || (signedIn()
             && resource.data.status == 'active'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableQuantity', 'updatedAt'])
+            && request.resource.data.availableQuantity != resource.data.availableQuantity
+            && request.resource.data.availableQuantity >= resource.data.availableQuantity - 100
+            && request.resource.data.availableQuantity <= resource.data.availableQuantity + 100
             && request.resource.data.availableQuantity >= 0
-            && request.resource.data.availableQuantity <= resource.data.totalQuantity));
+            && request.resource.data.availableQuantity <= resource.data.totalQuantity
+            && 'updatedAt' in request.resource.data
+            && isValidIsoDate(request.resource.data.updatedAt)));
       allow delete: if isAdmin();
     }
 
@@ -329,19 +348,24 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isAdmin()
         && isValidUnit(request.resource.data, itemId);
+      // Note: Migrating borrow/return to Cloud Functions (functions/index.js)
+      // allows removing non-admin writes to items and units entirely.
       allow update: if isValidUnit(request.resource.data, itemId)
         && (isAdmin()
           || (signedIn()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'borrowedByUid', 'updatedAt'])
+            && 'updatedAt' in request.resource.data
+            && isValidIsoDate(request.resource.data.updatedAt)
             && ((resource.data.status == 'available'
                 && request.resource.data.status == 'borrowed'
+                && exists(/databases/$(database)/documents/items/$(itemId))
+                && get(/databases/$(database)/documents/items/$(itemId)).data.status == 'active'
                 && 'borrowedByUid' in request.resource.data
                 && request.resource.data.borrowedByUid == request.auth.uid)
               || (resource.data.status == 'borrowed'
                 && request.resource.data.status in ['available', 'maintenance']
-                && (!('borrowedByUid' in resource.data)
-                  || resource.data.borrowedByUid == ''
-                  || resource.data.borrowedByUid == request.auth.uid)
+                && 'borrowedByUid' in resource.data
+                && resource.data.borrowedByUid == request.auth.uid
                 && (!('borrowedByUid' in request.resource.data)
                   || request.resource.data.borrowedByUid == '')))));
       allow delete: if isAdmin();
@@ -365,7 +389,7 @@ service cloud.firestore {
         && !('approvedAt' in request.resource.data)
         && !('actualReturnDate' in request.resource.data)
         && request.resource.data.items is list
-        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() == 1
         && isValidBorrowing(request.resource.data);
       allow update: if isValidBorrowing(request.resource.data)
         && (isAdmin()
@@ -373,9 +397,17 @@ service cloud.firestore {
             && resource.data.firebaseUid == request.auth.uid
             && resource.data.status in ['borrowed', 'overdue']
             && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'actualReturnDate', 'notes', 'updatedAt'])
-                && request.resource.data.status == 'returned')
+                && request.resource.data.status == 'returned'
+                && 'actualReturnDate' in request.resource.data
+                && isValidIsoDate(request.resource.data.actualReturnDate)
+                && 'updatedAt' in request.resource.data
+                && isValidIsoDate(request.resource.data.updatedAt))
               || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expectedReturnDate', 'notes', 'updatedAt'])
-                && request.resource.data.status == resource.data.status))));
+                && request.resource.data.status == resource.data.status
+                && isValidIsoDate(request.resource.data.expectedReturnDate)
+                && request.resource.data.expectedReturnDate >= resource.data.borrowDate
+                && 'updatedAt' in request.resource.data
+                && isValidIsoDate(request.resource.data.updatedAt)))));
       allow delete: if false;
     }
 

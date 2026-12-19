@@ -38,6 +38,12 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Run Node & rules invariant tests
+        run: npm run test:node
+
+      - name: Syntax check backend & functions
+        run: node --check backend/make-admin.js && node --check functions/index.js
+
       - name: Build frontend
         run: npm --prefix frontend run build
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compareUnitsBySerial,
   computeStockFromUnits,
+  escapeCsvCell,
   escapeHtml,
   getCategoryLabel,
   getEffectiveBorrowStatus,
@@ -115,5 +116,26 @@ describe('formatters and escaping', () => {
       totalQuantity: 4,
       availableQuantity: 2,
     });
+  });
+
+  it('neutralizes CSV formula injection payloads and escapes quotes', () => {
+    expect(escapeCsvCell('=CMD|"/c calc"!A0')).toBe('"\'=CMD|""/c calc""!A0"');
+    expect(escapeCsvCell('+1+1')).toBe('"\'+1+1"');
+    expect(escapeCsvCell('-10')).toBe('"\'-10"');
+    expect(escapeCsvCell('@SUM(A1)')).toBe('"\'@SUM(A1)"');
+    expect(escapeCsvCell('\tmalicious')).toBe('"\'\tmalicious"');
+    expect(escapeCsvCell('ปกติ "A"')).toBe('"ปกติ ""A"""');
+  });
+
+  it('rejects oversized image data URLs and caps CSV import rows at 100', () => {
+    const oversized = `data:image/jpeg;base64,${'A'.repeat(150_000)}`;
+    expect(sanitizeImageUrl(oversized)).toBe('');
+
+    const header = 'name,category,qty,unit,location,description';
+    const rows = Array.from({ length: 120 }, (_, i) => `item-${i},tool,2,ชิ้น,ห้อง,desc`);
+    const parsed = parseItemsCsv([header, ...rows].join('\n'));
+    expect(parsed).toHaveLength(100);
+    expect(parsed[0].name).toBe('item-0');
+    expect(parsed[99].name).toBe('item-99');
   });
 });

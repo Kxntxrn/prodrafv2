@@ -86,27 +86,42 @@ async function main() {
   }
 
   await auth.setCustomUserClaims(user.uid, nextClaims);
+  if (revoke) {
+    await auth.revokeRefreshTokens(user.uid);
+  }
 
   const db = getFirestore();
-  await db
-    .collection('users')
-    .doc(user.uid)
-    .set(
-      {
-        firebaseUid: user.uid,
-        email: user.email || '',
-        role: revoke ? 'user' : 'admin',
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true },
-    );
+  const userRef = db.collection('users').doc(user.uid);
+  const existingSnap = await userRef.get();
+  const now = new Date().toISOString();
+  const userPayload = {
+    firebaseUid: user.uid,
+    email: user.email || '',
+    role: revoke ? 'user' : 'admin',
+    updatedAt: now,
+    ...(existingSnap.exists
+      ? {}
+      : {
+          _id: user.uid,
+          displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'Admin'),
+          phone: '',
+          department: '',
+          createdAt: now,
+        }),
+  };
+
+  await userRef.set(userPayload, { merge: true });
 
   console.log(
     revoke
-      ? `ถอดสิทธิ์แอดมินของ ${user.email || user.uid} เรียบร้อยแล้ว`
+      ? `ถอดสิทธิ์แอดมินของ ${user.email || user.uid} และเพิกถอน refresh tokens เรียบร้อยแล้ว`
       : `ตั้งสิทธิ์แอดมิน (custom claim: admin=true) ให้ ${user.email || user.uid} เรียบร้อยแล้ว`,
   );
-  console.log('หมายเหตุ: ผู้ใช้ต้องออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อให้ token อัปเดตสิทธิ์');
+  console.log(
+    revoke
+      ? 'หมายเหตุ: session เดิมถูกเพิกถอนแล้ว ผู้ใช้ต้องเข้าสู่ระบบใหม่เพื่อรับสิทธิ์ปกติ'
+      : 'หมายเหตุ: ผู้ใช้ต้องออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อให้ token อัปเดตสิทธิ์',
+  );
 }
 
 main().catch((err) => {

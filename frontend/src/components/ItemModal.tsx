@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Item } from '../lib/db';
 import { sanitizeImageUrl } from '../utils/format';
 
@@ -53,6 +53,14 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
   const [imageUrl, setImageUrl] = useState(editingItem?.imageUrl ?? '');
   const [status, setStatus] = useState<Item['status']>(editingItem?.status ?? 'active');
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [loading, onClose]);
+
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -97,13 +105,18 @@ export function ItemModal({ editingItem, loading, onClose, onSave, onWarning }: 
   };
 
   return (
-    <div className="modal-overlay">
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={editingItem ? 'แก้ไขข้อมูลพัสดุอุปกรณ์' : 'เพิ่มอุปกรณ์ชิ้นใหม่เข้าระบบ'}
+    >
       <div className="modal-content" style={{ maxHeight: '92vh', overflowY: 'auto' }}>
         <div className="modal-header">
           <h3 className="modal-title">
             {editingItem ? 'แก้ไขข้อมูลพัสดุอุปกรณ์' : 'เพิ่มอุปกรณ์ชิ้นใหม่เข้าระบบ'}
           </h3>
-          <button className="close-btn" onClick={onClose}>
+          <button type="button" className="close-btn" aria-label="ปิด" onClick={onClose}>
             ×
           </button>
         </div>

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "test": "npm --prefix frontend run test",
+    "test:node": "node --test functions/validation.test.js tests/firestore-rules.test.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

@@ -1,31 +1,50 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
+const { parseSerialNumbers, validateBorrowInput, validateReturnInput } = require('./validation');
 
 initializeApp();
 const db = getFirestore();
+
+const ENFORCE_APP_CHECK = process.env.ENFORCE_APP_CHECK === 'true';
+const CALLABLE_OPTS = { region: 'asia-southeast1', enforceAppCheck: ENFORCE_APP_CHECK };
+
+function requireVerifiedAuth(request) {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'กรุณาเข้าสู่ระบบก่อนทำรายการ');
+  }
+  if (request.auth.token.email_verified !== true) {
+    throw new HttpsError('permission-denied', 'กรุณายืนยันอีเมลก่อนทำรายการ');
+  }
+  return request.auth;
+}
 
 /**
  * Server-side atomic borrow callable (deploy when Firebase project is on Blaze plan).
  * Allows tightening firestore.rules so regular users have zero direct write access to items/units.
  */
-exports.borrowItem = onCall({ region: 'asia-southeast1' }, async (request) => {
-  if (!request.auth) {
-    throw new HttpsError('unauthenticated', 'กรุณาเข้าสู่ระบบก่อนทำรายการ');
+exports.borrowItem = onCall(CALLABLE_OPTS, async (request) => {
+  const auth = requireVerifiedAuth(request);
+  const parsed = validateBorrowInput(request.data);
+  if (!parsed.ok) {
+    throw new HttpsError(parsed.error.code, parsed.error.message);
   }
-  const { itemId, unitId, quantity = 1, expectedReturnDate, reason } = request.data || {};
-  if (!itemId || !expectedReturnDate || !reason || Number(quantity) < 1) {
-    throw new HttpsError('invalid-argument', 'ข้อมูลการยืมไม่ครบถ้วน');
-  }
+  const {
+    itemId: normalizedItemId,
+    unitId: normalizedUnitId,
+    quantity: qty,
+    reason: trimmedReason,
+    expectedReturnDateIso,
+  } = parsed.value;
 
-  const uid = request.auth.uid;
-  const email = request.auth.token.email || '';
+  const uid = auth.uid;
+  const email = auth.token.email || '';
   const now = new Date().toISOString();
 
   return db.runTransaction(async (tx) => {
-    const itemRef = db.collection('items').doc(itemId);
+    const itemRef = db.collection('items').doc(normalizedItemId);
     const userRef = db.collection('users').doc(uid);
-    const unitRef = unitId ? itemRef.collection('units').doc(unitId) : null;
+    const unitRef = normalizedUnitId ? itemRef.collection('units').doc(normalizedUnitId) : null;
 
     const [itemSnap, userSnap, unitSnap] = await Promise.all([
       tx.get(itemRef),
@@ -36,7 +55,7 @@ exports.borrowItem = onCall({ region: 'asia-southeast1' }, async (request) => {
     if (!itemSnap.exists) throw new HttpsError('not-found', 'ไม่พบสินค้าในระบบ');
     const item = itemSnap.data();
     if (item.status !== 'active') throw new HttpsError('failed-precondition', 'สินค้างดให้บริการ');
-    if (Number(item.availableQuantity || 0) < Number(quantity)) {
+    if (Number(item.availableQuantity || 0) < qty) {
       throw new HttpsError('failed-precondition', 'จำนวนสินค้าคงเหลือไม่พอ');
     }
 
@@ -52,7 +71,7 @@ exports.borrowItem = onCall({ region: 'asia-southeast1' }, async (request) => {
     }
 
     tx.update(itemRef, {
-      availableQuantity: Number(item.availableQuantity) - Number(quantity),
+      availableQuantity: Number(item.availableQuantity) - qty,
       updatedAt: now,
     });
 
@@ -63,48 +82,67 @@ exports.borrowItem = onCall({ region: 'asia-southeast1' }, async (request) => {
         _id: uid,
         firebaseUid: uid,
         email,
-        displayName: userData.displayName || request.auth.token.name || email,
-        role: request.auth.token.admin === true ? 'admin' : 'user',
+        displayName: userData.displayName || auth.token.name || email,
+        role: auth.token.admin === true ? 'admin' : 'user',
         phone: userData.phone || '',
         department: userData.department || '',
       },
       firebaseUid: uid,
       items: [
         {
-          _id: itemId,
-          itemId,
+          _id: normalizedItemId,
+          itemId: normalizedItemId,
           itemName: item.name,
-          quantity: Number(quantity),
+          quantity: qty,
           ...(serialNumber ? { serialNumber } : {}),
         },
       ],
       borrowDate: now,
-      expectedReturnDate: new Date(expectedReturnDate).toISOString(),
-      reason: String(reason).slice(0, 1000),
+      expectedReturnDate: expectedReturnDateIso,
+      reason: trimmedReason,
       status: 'borrowed',
       notes: 'อนุมัติอัตโนมัติ (Cloud Function)',
       createdAt: now,
       updatedAt: now,
     });
 
+    const logRef = db.collection('auditLogs').doc();
+    tx.set(logRef, {
+      action: 'AUTO_BORROW',
+      details:
+        `ยืมอัตโนมัติ: ${item.name}${serialNumber ? ` [${serialNumber}]` : ''} (จำนวน ${qty}) | เหตุผล: ${trimmedReason}`.slice(
+          0,
+          2000,
+        ),
+      performedBy: email,
+      createdAt: now,
+    });
+
     return { borrowingId: borrowRef.id, serialNumber: serialNumber || null };
   });
 });
 
-exports.returnItem = onCall({ region: 'asia-southeast1' }, async (request) => {
-  if (!request.auth) {
-    throw new HttpsError('unauthenticated', 'กรุณาเข้าสู่ระบบก่อนทำรายการ');
+exports.returnItem = onCall(CALLABLE_OPTS, async (request) => {
+  const auth = requireVerifiedAuth(request);
+  const parsed = validateReturnInput(request.data);
+  if (!parsed.ok) {
+    throw new HttpsError(parsed.error.code, parsed.error.message);
   }
-  const { borrowingId, unitId, condition = 'normal', returnNote = '' } = request.data || {};
-  if (!borrowingId) throw new HttpsError('invalid-argument', 'กรุณาระบุรหัสรายการยืม');
+  const {
+    borrowingId: normalizedBorrowingId,
+    unitId: normalizedUnitId,
+    condition,
+    returnNote: trimmedNote,
+  } = parsed.value;
 
   const isDamaged = condition === 'damaged';
-  const uid = request.auth.uid;
-  const isAdmin = request.auth.token.admin === true;
+  const uid = auth.uid;
+  const email = auth.token.email || '';
+  const isAdmin = auth.token.admin === true;
   const now = new Date().toISOString();
 
   await db.runTransaction(async (tx) => {
-    const borrowRef = db.collection('borrowings').doc(borrowingId);
+    const borrowRef = db.collection('borrowings').doc(normalizedBorrowingId);
     const borrowSnap = await tx.get(borrowRef);
     if (!borrowSnap.exists) throw new HttpsError('not-found', 'ไม่พบรายการยืม');
 
@@ -118,12 +156,34 @@ exports.returnItem = onCall({ region: 'asia-southeast1' }, async (request) => {
 
     const line = borrowing.items?.[0];
     const itemRef = line?.itemId ? db.collection('items').doc(line.itemId) : null;
-    const unitRef = line?.itemId && unitId ? itemRef.collection('units').doc(unitId) : null;
+    const unitRef =
+      line?.itemId && normalizedUnitId ? itemRef.collection('units').doc(normalizedUnitId) : null;
 
     const [itemSnap, unitSnap] = await Promise.all([
       itemRef ? tx.get(itemRef) : Promise.resolve(null),
       unitRef ? tx.get(unitRef) : Promise.resolve(null),
     ]);
+
+    if (unitRef) {
+      if (!unitSnap?.exists) {
+        throw new HttpsError('not-found', 'ไม่พบรหัสชิ้นอุปกรณ์');
+      }
+      const unitData = unitSnap.data();
+      if (unitData.status !== 'borrowed') {
+        throw new HttpsError('failed-precondition', 'อุปกรณ์ชิ้นนี้ไม่ได้อยู่ในสถานะถูกยืม');
+      }
+      if (!isAdmin && unitData.borrowedByUid !== uid) {
+        throw new HttpsError('permission-denied', 'ไม่มีสิทธิ์คืนอุปกรณ์ชิ้นนี้');
+      }
+      if (line?.serialNumber && !parseSerialNumbers(line.serialNumber).includes(unitData.serial)) {
+        throw new HttpsError('invalid-argument', 'รหัสอุปกรณ์ไม่ตรงกับรายการยืมนี้');
+      }
+      tx.update(unitRef, {
+        status: isDamaged ? 'maintenance' : 'available',
+        borrowedByUid: '',
+        updatedAt: now,
+      });
+    }
 
     if (!isDamaged && itemRef && itemSnap?.exists && line) {
       const item = itemSnap.data();
@@ -135,22 +195,25 @@ exports.returnItem = onCall({ region: 'asia-southeast1' }, async (request) => {
       });
     }
 
-    if (unitRef && unitSnap?.exists && unitSnap.data().status === 'borrowed') {
-      tx.update(unitRef, {
-        status: isDamaged ? 'maintenance' : 'available',
-        borrowedByUid: '',
-        updatedAt: now,
-      });
-    }
-
-    const trimmed = String(returnNote || '').trim();
     tx.update(borrowRef, {
       status: 'returned',
       actualReturnDate: now,
       notes: isDamaged
-        ? `แจ้งชำรุดตอนคืน${trimmed ? `: ${trimmed}` : ''}`
-        : trimmed || borrowing.notes || '',
+        ? `แจ้งชำรุดตอนคืน${trimmedNote ? `: ${trimmedNote}` : ''}`
+        : trimmedNote || borrowing.notes || '',
       updatedAt: now,
+    });
+
+    const logRef = db.collection('auditLogs').doc();
+    tx.set(logRef, {
+      action: isDamaged ? 'RETURN_DAMAGED' : 'AUTO_RETURN',
+      details: `${isDamaged ? 'แจ้งชำรุดตอนคืน (ส่งซ่อมบำรุง)' : 'คืนอุปกรณ์อัตโนมัติ'}: ${
+        line?.itemName ?? normalizedBorrowingId
+      }${line?.serialNumber ? ` [${line.serialNumber}]` : ''}${
+        trimmedNote ? ` | ${trimmedNote}` : ''
+      }`.slice(0, 2000),
+      performedBy: email,
+      createdAt: now,
     });
   });
 

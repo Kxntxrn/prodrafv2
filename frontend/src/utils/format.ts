@@ -112,7 +112,7 @@ export function sanitizeImageUrl(url?: string): string {
   }
 }
 
-function escapeCsvCell(raw: string): string {
+export function escapeCsvCell(raw: string): string {
   const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
 }
