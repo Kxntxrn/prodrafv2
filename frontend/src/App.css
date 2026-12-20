@@ -3,6 +3,9 @@
 .app-container {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 100vh;
   background: transparent;
 }
@@ -10,12 +13,16 @@
 .app-body {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   flex: 1;
 }
 
 .main-content {
   width: 100%;
   max-width: 1280px;
+  min-width: 0;
   margin: 0 auto;
   padding: 32px 32px 64px;
   flex: 1;
@@ -674,6 +681,9 @@ dialog.modal-dialog[open]::backdrop {
 .inventory-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   gap: 24px;
 }
 
@@ -774,6 +784,9 @@ dialog.modal-dialog[open]::backdrop {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   gap: 16px;
   background: var(--bg-surface);
   backdrop-filter: var(--glass-blur);
@@ -788,6 +801,8 @@ dialog.modal-dialog[open]::backdrop {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  width: 100%;
+  max-width: 100%;
   gap: 12px;
   flex: 1;
   min-width: 0;
@@ -1041,6 +1056,7 @@ dialog.modal-dialog[open]::backdrop {
   font: inherit;
   text-align: left;
   width: 100%;
+  min-width: 0;
   background: var(--bg-card);
   backdrop-filter: blur(18px) saturate(180%);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
@@ -1079,6 +1095,7 @@ dialog.modal-dialog[open]::backdrop {
   padding: 16px 16px 14px;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 14px;
 }
 
@@ -1151,6 +1168,7 @@ dialog.modal-dialog[open]::backdrop {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
   gap: 8px;
   border-top: 1px solid rgba(15, 23, 42, 0.06);
   background: rgba(255, 255, 255, 0.42);
@@ -1708,14 +1726,19 @@ dialog.modal-dialog[open]::backdrop {
 .admin-layout {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   gap: 20px;
 }
 
 .tab-nav {
   display: flex;
+  max-width: 100%;
   border-bottom: 1px solid var(--border-color);
   gap: 22px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .tab-btn {
@@ -2596,9 +2619,15 @@ dialog.modal-dialog[open]::backdrop {
 
   .inventory-toolbar .filter-chips {
     flex-wrap: nowrap;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
     scroll-snap-type: x proximity;
-    padding: 2px 0;
+    padding: 4px 2px;
     gap: 8px;
     scrollbar-width: none;
     -ms-overflow-style: none;
