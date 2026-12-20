@@ -1,22 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CategoryIllustration,
   IconArrowRight,
+  IconArrowUpDown,
   IconGrid,
   IconList,
   IconMapPin,
   IconPackage,
+  IconPlus,
   IconSearch,
 } from '../components/Icons';
 import type { Item } from '../lib/db';
+import { getItemReservedInCart, type CartEntry } from '../utils/cart';
 import { getCategoryLabel, sanitizeImageUrl } from '../utils/format';
 
 interface InventoryPageProps {
   items: Item[];
+  cart: CartEntry[];
   loading?: boolean;
   userName?: string;
   onSelectItem: (itemId: string) => void;
+  onAddToCart: (item: Item) => void;
 }
+
+type SortOption = 'default' | 'available-desc' | 'available-asc' | 'name-asc';
 
 const PAGE_SIZE = 24;
 const VIEW_STORAGE_KEY = 'qrdiwa_inventory_view';
@@ -31,12 +38,16 @@ function readInitialView(): 'grid' | 'list' {
 
 export function InventoryPage({
   items,
+  cart,
   loading = false,
   userName,
   onSelectItem,
+  onAddToCart,
 }: InventoryPageProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedLocation, setSelectedLocation] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('default');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(readInitialView);
@@ -62,19 +73,62 @@ export function InventoryPage({
     }
   };
 
-  const categories = Array.from(new Set(items.map((item) => item.category)));
+  const categories = useMemo(
+    () => Array.from(new Set(items.map((item) => item.category))),
+    [items],
+  );
 
-  const filteredItems = items.filter((item) => {
-    if (onlyAvailable && item.availableQuantity <= 0) return false;
-    if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
+  const locations = useMemo(
+    () =>
+      Array.from(new Set(items.map((item) => item.location?.trim() || '').filter(Boolean))).sort(
+        (a, b) => a.localeCompare(b, 'th'),
+      ),
+    [items],
+  );
+
+  const hasActiveFilter =
+    Boolean(searchTerm.trim()) ||
+    selectedCategory !== 'all' ||
+    selectedLocation !== 'all' ||
+    onlyAvailable ||
+    sortBy !== 'default';
+
+  const resetFilters = () => {
+    setSearchTerm('');
+    setSelectedCategory('all');
+    setSelectedLocation('all');
+    setOnlyAvailable(false);
+    setSortBy('default');
+    setVisibleCount(PAGE_SIZE);
+  };
+
+  const filteredItems = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    if (!term) return true;
-    return (
-      item.name.toLowerCase().includes(term) ||
-      (item.description && item.description.toLowerCase().includes(term)) ||
-      (item.location && item.location.toLowerCase().includes(term))
-    );
-  });
+    const list = items.filter((item) => {
+      if (onlyAvailable && item.availableQuantity <= 0) return false;
+      if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
+      if (selectedLocation !== 'all' && (item.location?.trim() || '') !== selectedLocation) {
+        return false;
+      }
+      if (!term) return true;
+      return (
+        item.name.toLowerCase().includes(term) ||
+        (item.description && item.description.toLowerCase().includes(term)) ||
+        (item.location && item.location.toLowerCase().includes(term))
+      );
+    });
+
+    if (sortBy === 'available-desc') {
+      return [...list].sort((a, b) => b.availableQuantity - a.availableQuantity);
+    }
+    if (sortBy === 'available-asc') {
+      return [...list].sort((a, b) => a.availableQuantity - b.availableQuantity);
+    }
+    if (sortBy === 'name-asc') {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name, 'th'));
+    }
+    return list;
+  }, [items, searchTerm, selectedCategory, selectedLocation, onlyAvailable, sortBy]);
 
   const visibleItems = filteredItems.slice(0, visibleCount);
   const hasMore = visibleItems.length < filteredItems.length;
@@ -228,6 +282,54 @@ export function InventoryPage({
         </div>
       </section>
 
+      <div className="inventory-controls-row" aria-label="กรองสถานที่และเรียงลำดับ">
+        {locations.length > 1 && (
+          <label className="glass-select-pill">
+            <IconMapPin size={13} className="glass-select-icon" />
+            <select
+              aria-label="กรองตามสถานที่"
+              value={selectedLocation}
+              onChange={(e) => {
+                setSelectedLocation(e.target.value);
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
+              <option value="all">ทุกห้อง / สถานที่</option>
+              {locations.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <label className="glass-select-pill">
+          <IconArrowUpDown size={13} className="glass-select-icon" />
+          <select
+            aria-label="เรียงลำดับอุปกรณ์"
+            value={sortBy}
+            onChange={(e) => {
+              setSortBy(e.target.value as SortOption);
+              setVisibleCount(PAGE_SIZE);
+            }}
+          >
+            <option value="default">เรียง: ล่าสุด</option>
+            <option value="available-desc">พร้อมยืมมาก → น้อย</option>
+            <option value="available-asc">ใกล้หมด → มาก</option>
+            <option value="name-asc">ชื่อ ก–ฮ / A–Z</option>
+          </select>
+        </label>
+
+        {hasActiveFilter && (
+          <button type="button" className="filter-chip" onClick={resetFilters}>
+            ล้างตัวกรอง
+          </button>
+        )}
+
+        <span className="inventory-result-count font-mono">พบ {filteredItems.length} รายการ</span>
+      </div>
+
       {loading && items.length === 0 ? (
         <div className="skeleton-grid" aria-label="กำลังโหลดรายการอุปกรณ์">
           {Array.from({ length: 6 }, (_, i) => (
@@ -254,59 +356,84 @@ export function InventoryPage({
               {visibleItems.map((item) => {
                 const safeImg = sanitizeImageUrl(item.imageUrl);
                 const available = item.availableQuantity > 0;
+                const inCartQty = getItemReservedInCart(cart, item._id);
+                const canAddMore = available && inCartQty < item.availableQuantity;
                 return (
-                  <button
-                    key={item._id}
-                    type="button"
-                    className="item-card"
-                    onClick={() => onSelectItem(item._id)}
-                  >
-                    <div className="item-card-body">
-                      <div
-                        className={`item-card-media ${safeImg ? 'has-photo' : ''} ${available ? '' : 'is-muted'}`}
-                      >
-                        {safeImg ? (
-                          <img src={safeImg} alt={item.name} loading="lazy" />
-                        ) : (
-                          <CategoryIllustration
-                            category={item.category}
-                            className="item-card-svg"
-                          />
-                        )}
-                        <span
-                          className={`status-badge item-card-corner-status ${available ? 'available' : 'unavailable'}`}
+                  <article key={item._id} className="item-card">
+                    <button
+                      type="button"
+                      className="item-card-main"
+                      onClick={() => onSelectItem(item._id)}
+                    >
+                      <div className="item-card-body">
+                        <div
+                          className={`item-card-media ${safeImg ? 'has-photo' : ''} ${available ? '' : 'is-muted'}`}
                         >
-                          <span className="status-dot" aria-hidden="true" />
-                          {available ? 'ว่าง' : 'หมด'}
-                        </span>
-                      </div>
-
-                      <div className="item-card-head">
-                        <div className="item-card-heading">
-                          <h2 className="item-card-title">{item.name}</h2>
-                          <p className="item-card-category">{getCategoryLabel(item.category)}</p>
+                          {safeImg ? (
+                            <img src={safeImg} alt={item.name} loading="lazy" />
+                          ) : (
+                            <CategoryIllustration
+                              category={item.category}
+                              className="item-card-svg"
+                            />
+                          )}
+                          <span
+                            className={`status-badge item-card-corner-status ${available ? 'available' : 'unavailable'}`}
+                          >
+                            <span className="status-dot" aria-hidden="true" />
+                            {available ? 'ว่าง' : 'หมด'}
+                          </span>
                         </div>
-                        <span
-                          className={`status-badge item-card-inline-status ${available ? 'available' : 'unavailable'}`}
-                        >
-                          <span className="status-dot" aria-hidden="true" />
-                          {available ? 'ว่าง' : 'หมด'}
+
+                        <div className="item-card-head">
+                          <div className="item-card-heading">
+                            <h2 className="item-card-title">{item.name}</h2>
+                            <p className="item-card-category">{getCategoryLabel(item.category)}</p>
+                          </div>
+                          <span
+                            className={`status-badge item-card-inline-status ${available ? 'available' : 'unavailable'}`}
+                          >
+                            <span className="status-dot" aria-hidden="true" />
+                            {available ? 'ว่าง' : 'หมด'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="item-card-footer">
+                        <span className="item-card-location">
+                          <IconMapPin size={14} className="item-card-location-icon" />
+                          <span className="item-card-location-text">
+                            {item.location || 'ไม่ระบุสถานที่'}
+                          </span>
+                        </span>
+                        <span className={`item-qty font-mono ${available ? '' : 'out'}`}>
+                          {item.availableQuantity} / {item.totalQuantity} {item.unit}
                         </span>
                       </div>
-                    </div>
+                    </button>
 
-                    <div className="item-card-footer">
-                      <span className="item-card-location">
-                        <IconMapPin size={14} className="item-card-location-icon" />
-                        <span className="item-card-location-text">
-                          {item.location || 'ไม่ระบุสถานที่'}
-                        </span>
-                      </span>
-                      <span className={`item-qty font-mono ${available ? '' : 'out'}`}>
-                        {item.availableQuantity} / {item.totalQuantity} {item.unit}
-                      </span>
-                    </div>
-                  </button>
+                    {available && (
+                      <button
+                        type="button"
+                        className={`card-cart-btn ${inCartQty > 0 ? 'in-cart' : ''}`}
+                        aria-label={`เพิ่ม ${item.name} ลงตะกร้า`}
+                        title={
+                          canAddMore
+                            ? `เพิ่ม ${item.name} ลงตะกร้า`
+                            : `เลือกครบจำนวนคงเหลือแล้ว (${inCartQty})`
+                        }
+                        disabled={!canAddMore}
+                        onClick={() => onAddToCart(item)}
+                      >
+                        {inCartQty > 0 ? (
+                          <span className="font-mono" style={{ fontSize: '11.5px' }}>
+                            {inCartQty}
+                          </span>
+                        ) : null}
+                        <IconPlus size={14} />
+                      </button>
+                    )}
+                  </article>
                 );
               })}
             </section>
@@ -315,50 +442,66 @@ export function InventoryPage({
               {visibleItems.map((item) => {
                 const safeImg = sanitizeImageUrl(item.imageUrl);
                 const available = item.availableQuantity > 0;
+                const inCartQty = getItemReservedInCart(cart, item._id);
+                const canAddMore = available && inCartQty < item.availableQuantity;
                 return (
-                  <button
-                    key={item._id}
-                    type="button"
-                    className="item-list-row"
-                    onClick={() => onSelectItem(item._id)}
-                  >
-                    {safeImg ? (
-                      <img
-                        src={safeImg}
-                        alt={item.name}
-                        className="item-list-thumb"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="item-list-thumb" aria-hidden="true">
-                        <CategoryIllustration category={item.category} size={24} />
+                  <div key={item._id} className="item-list-row">
+                    <button
+                      type="button"
+                      className="item-list-row-main"
+                      onClick={() => onSelectItem(item._id)}
+                    >
+                      {safeImg ? (
+                        <img
+                          src={safeImg}
+                          alt={item.name}
+                          className="item-list-thumb"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="item-list-thumb" aria-hidden="true">
+                          <CategoryIllustration category={item.category} size={24} />
+                        </div>
+                      )}
+                      <div className="item-list-main">
+                        <div className="item-list-title-row">
+                          <span className="item-list-title">{item.name}</span>
+                          <span className="item-category-badge">
+                            {getCategoryLabel(item.category)}
+                          </span>
+                        </div>
+                        <div className="item-list-sub">
+                          {item.location ? `${item.location} · ` : ''}
+                          {item.description || 'ไม่มีคำอธิบายสำหรับสินค้านี้'}
+                        </div>
                       </div>
-                    )}
-                    <div className="item-list-main">
-                      <div className="item-list-title-row">
-                        <span className="item-list-title">{item.name}</span>
-                        <span className="item-category-badge">
-                          {getCategoryLabel(item.category)}
+                      <div className="item-list-meta">
+                        <span className={`item-qty font-mono ${available ? '' : 'out'}`}>
+                          {item.availableQuantity} / {item.totalQuantity} {item.unit}
+                        </span>
+                        <span className={`status-badge ${available ? 'available' : 'unavailable'}`}>
+                          <span className="status-dot" aria-hidden="true" />
+                          {available ? 'ว่าง' : 'หมด'}
+                        </span>
+                        <span className="item-card-action" aria-hidden="true">
+                          <IconArrowRight size={15} />
                         </span>
                       </div>
-                      <div className="item-list-sub">
-                        {item.location ? `${item.location} · ` : ''}
-                        {item.description || 'ไม่มีคำอธิบายสำหรับสินค้านี้'}
-                      </div>
-                    </div>
-                    <div className="item-list-meta">
-                      <span className={`item-qty font-mono ${available ? '' : 'out'}`}>
-                        {item.availableQuantity} / {item.totalQuantity} {item.unit}
-                      </span>
-                      <span className={`status-badge ${available ? 'available' : 'unavailable'}`}>
-                        <span className="status-dot" aria-hidden="true" />
-                        {available ? 'ว่าง' : 'หมด'}
-                      </span>
-                      <span className="item-card-action" aria-hidden="true">
-                        <IconArrowRight size={15} />
-                      </span>
-                    </div>
-                  </button>
+                    </button>
+
+                    {available && (
+                      <button
+                        type="button"
+                        className={`btn-sm list-cart-btn ${inCartQty > 0 ? 'btn-approve' : 'btn-edit'}`}
+                        aria-label={`เพิ่ม ${item.name} ลงตะกร้า`}
+                        disabled={!canAddMore}
+                        onClick={() => onAddToCart(item)}
+                      >
+                        <IconPlus size={14} />
+                        <span>{inCartQty > 0 ? `ในตะกร้า (${inCartQty})` : 'ใส่ตะกร้า'}</span>
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </section>

@@ -335,6 +335,35 @@ export function IconPrinter(props: IconProps) {
   );
 }
 
+export function IconShoppingCart(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="9" cy="20" r="1.5" />
+      <circle cx="18" cy="20" r="1.5" />
+      <path d="M2.5 3.5h3l2.2 10.5a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6.2" />
+    </Svg>
+  );
+}
+
+export function IconMinus(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5 12h14" />
+    </Svg>
+  );
+}
+
+export function IconArrowUpDown(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="m7 4-3 3 3 3" />
+      <path d="M4 7h11" />
+      <path d="m17 20 3-3-3-3" />
+      <path d="M20 17H9" />
+    </Svg>
+  );
+}
+
 export function CategoryIllustration({
   category,
   size = 44,

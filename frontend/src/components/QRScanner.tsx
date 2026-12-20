@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import jsQR from 'jsqr';
 import { decodeQrContent } from '../lib/db';
-import { IconCameraOff, IconScan, IconX } from './Icons';
+import {
+  IconCameraOff,
+  IconCheckCircle,
+  IconAlertCircle,
+  IconScan,
+  IconShoppingCart,
+  IconX,
+} from './Icons';
 import { ModalDialog } from './ModalDialog';
 
 export interface QRScanResult {
@@ -13,12 +20,22 @@ export interface QRScanResult {
 interface QRScannerProps {
   onResult: (result: QRScanResult) => void;
   onClose: () => void;
+  onAddToCart?: (result: QRScanResult) => Promise<{ ok: boolean; message: string }>;
+  cartCount?: number;
+  onOpenCart?: () => void;
 }
 
 const SCAN_INTERVAL_MS = 100;
 const MAX_DECODE_DIMENSION = 640;
+const CART_SCAN_COOLDOWN_MS = 1600;
 
-export function QRScanner({ onResult, onClose }: QRScannerProps) {
+export function QRScanner({
+  onResult,
+  onClose,
+  onAddToCart,
+  cartCount = 0,
+  onOpenCart,
+}: QRScannerProps) {
   const titleId = useId();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -26,9 +43,24 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
   const rafRef = useRef<number>(0);
   const lastScanRef = useRef<number>(0);
   const resolvedRef = useRef(false);
+  const modeRef = useRef<'open' | 'cart'>('open');
+  const cartBusyRef = useRef(false);
+  const lastCartScanRef = useRef<{ key: string; at: number } | null>(null);
+  const onAddToCartRef = useRef(onAddToCart);
+
+  const [mode, setMode] = useState<'open' | 'cart'>('open');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualInput, setManualInput] = useState('');
   const [manualError, setManualError] = useState<string | null>(null);
+  const [scanFeedback, setScanFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  useEffect(() => {
+    onAddToCartRef.current = onAddToCart;
+  }, [onAddToCart]);
 
   const stopStream = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -41,12 +73,34 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
     onClose();
   }, [onClose, stopStream]);
 
-  const handleResult = useCallback(
-    (result: QRScanResult) => {
+  const handleDecoded = useCallback(
+    async (decoded: QRScanResult) => {
+      if (modeRef.current === 'cart' && onAddToCartRef.current) {
+        const key = `${decoded.itemId}::${decoded.unitId}`;
+        const now = Date.now();
+        if (
+          cartBusyRef.current ||
+          (lastCartScanRef.current &&
+            lastCartScanRef.current.key === key &&
+            now - lastCartScanRef.current.at < CART_SCAN_COOLDOWN_MS)
+        ) {
+          return;
+        }
+        cartBusyRef.current = true;
+        lastCartScanRef.current = { key, at: now };
+        try {
+          const res = await onAddToCartRef.current(decoded);
+          setScanFeedback(res);
+        } finally {
+          cartBusyRef.current = false;
+        }
+        return;
+      }
+
       if (resolvedRef.current) return;
       resolvedRef.current = true;
       stopStream();
-      onResult(result);
+      onResult(decoded);
     },
     [onResult, stopStream],
   );
@@ -77,8 +131,8 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
           if (code?.data) {
             const decoded = decodeQrContent(code.data);
             if (decoded) {
-              handleResult(decoded);
-              return;
+              void handleDecoded(decoded);
+              if (modeRef.current !== 'cart') return;
             }
           }
         }
@@ -119,7 +173,7 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
       cancelAnimationFrame(rafRef.current);
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, [handleResult]);
+  }, [handleDecoded]);
 
   const handleManualSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -129,11 +183,12 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
       return;
     }
     setManualError(null);
-    handleResult(decoded);
+    if (mode === 'cart') setManualInput('');
+    void handleDecoded(decoded);
   };
 
   return (
-    <ModalDialog open onClose={handleClose} ariaLabelledBy={titleId} maxWidth="420px">
+    <ModalDialog open onClose={handleClose} ariaLabelledBy={titleId} maxWidth="430px">
       <div className="modal-header">
         <h1 id={titleId} className="modal-title">
           <IconScan size={17} />
@@ -143,6 +198,36 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
           <IconX size={18} />
         </button>
       </div>
+
+      {onAddToCart && (
+        <div className="scanner-mode-tabs" role="tablist" aria-label="โหมดการสแกน">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'open'}
+            className={`scanner-mode-tab ${mode === 'open' ? 'active' : ''}`}
+            onClick={() => {
+              setMode('open');
+              setScanFeedback(null);
+            }}
+          >
+            เปิดดูอุปกรณ์
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'cart'}
+            className={`scanner-mode-tab ${mode === 'cart' ? 'active' : ''}`}
+            onClick={() => {
+              setMode('cart');
+              lastCartScanRef.current = null;
+            }}
+          >
+            <IconShoppingCart size={14} />
+            <span>สแกนใส่ตะกร้า</span>
+          </button>
+        </div>
+      )}
 
       {cameraError ? (
         <div
@@ -163,26 +248,35 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
             ref={videoRef}
             muted
             playsInline
-            style={{ width: '100%', borderRadius: '8px', display: 'block', background: '#09090b' }}
+            style={{ width: '100%', borderRadius: '14px', display: 'block', background: '#0f172a' }}
           />
           <canvas ref={canvasRef} style={{ display: 'none' }} />
           <div
             style={{
               textAlign: 'center',
-              marginTop: '12px',
+              marginTop: '10px',
               color: 'var(--color-text-secondary)',
               fontSize: '13px',
             }}
           >
-            จัดให้ QR Code อยู่กลางเฟรมเพื่อสแกนอัตโนมัติ
+            {mode === 'cart'
+              ? 'ยิงสแกนหลายชิ้นต่อเนื่องได้ทันที ระบบจะสะสมลงตะกร้าให้'
+              : 'จัดให้ QR Code อยู่กลางเฟรมเพื่อสแกนอัตโนมัติ'}
           </div>
+        </div>
+      )}
+
+      {mode === 'cart' && scanFeedback && (
+        <div className={`scanner-feedback ${scanFeedback.ok ? 'ok' : 'warn'}`} role="status">
+          {scanFeedback.ok ? <IconCheckCircle size={16} /> : <IconAlertCircle size={16} />}
+          <span>{scanFeedback.message}</span>
         </div>
       )}
 
       <form
         onSubmit={handleManualSubmit}
         style={{
-          marginTop: '16px',
+          marginTop: '14px',
           paddingTop: '14px',
           borderTop: '1px solid var(--border-color)',
         }}
@@ -203,7 +297,7 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
             }}
           />
           <button type="submit" className="btn-sm btn-approve" style={{ whiteSpace: 'nowrap' }}>
-            เปิดดู
+            {mode === 'cart' ? 'เพิ่มลงตะกร้า' : 'เปิดดู'}
           </button>
         </div>
         {manualError && (
@@ -212,6 +306,22 @@ export function QRScanner({ onResult, onClose }: QRScannerProps) {
           </p>
         )}
       </form>
+
+      {mode === 'cart' && onOpenCart && (
+        <div style={{ marginTop: '14px' }}>
+          <button
+            type="button"
+            className="form-submit-btn"
+            onClick={() => {
+              stopStream();
+              onOpenCart();
+            }}
+          >
+            <IconShoppingCart size={16} />
+            <span>เปิดตะกร้า ({cartCount} ชิ้น)</span>
+          </button>
+        </div>
+      )}
     </ModalDialog>
   );
 }

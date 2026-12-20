@@ -7,6 +7,7 @@ import {
   autoReturnBorrowing,
   extendBorrowReturnDate,
   getItem,
+  getUnit,
   importItemsFromCsv,
   listAllBorrowings,
   listItems,
@@ -23,9 +24,26 @@ import {
   type Item,
 } from './lib/db';
 import { MobileBottomNav, Navbar, type AppNotification } from './components/Navbar';
-import { IconAlertCircle, IconAlertTriangle, IconCheck, IconCheckCircle } from './components/Icons';
+import {
+  IconAlertCircle,
+  IconAlertTriangle,
+  IconCheck,
+  IconCheckCircle,
+  IconShoppingCart,
+} from './components/Icons';
+import type { QRScanResult } from './components/QRScanner';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
+import {
+  addItemToCart,
+  getCartTotalUnits,
+  loadCart,
+  removeCartEntry,
+  saveCart,
+  syncCartWithItems,
+  updateCartQuantity,
+  type CartEntry,
+} from './utils/cart';
 import { getOverdueDays, type CsvImportItemRow } from './utils/format';
 import { navigateTo, parseHashRoute, type AppRoute } from './utils/router';
 
@@ -47,6 +65,9 @@ const ProfileModal = lazy(() =>
 );
 const QRScanner = lazy(() =>
   import('./components/QRScanner').then((m) => ({ default: m.QRScanner })),
+);
+const CartModal = lazy(() =>
+  import('./components/CartModal').then((m) => ({ default: m.CartModal })),
 );
 
 function App() {
@@ -88,6 +109,23 @@ function App() {
   );
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showGlobalScanner, setShowGlobalScanner] = useState(false);
+  const [cart, setCart] = useState<CartEntry[]>(() => loadCart());
+  const cartRef = useRef<CartEntry[]>(cart);
+  const [showCartModal, setShowCartModal] = useState(false);
+
+  useEffect(() => {
+    cartRef.current = cart;
+    saveCart(cart);
+  }, [cart]);
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    setCart((prev) => {
+      if (prev.length === 0) return prev;
+      const synced = syncCartWithItems(prev, items);
+      return JSON.stringify(synced) === JSON.stringify(prev) ? prev : synced;
+    });
+  }, [items]);
 
   const showToast = useCallback(
     (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
@@ -307,6 +345,8 @@ function App() {
     }
     setUser(null);
     setItems([]);
+    setCart([]);
+    setShowCartModal(false);
     setItemsLoading(true);
     goTo({ page: 'login' });
     showToast('ออกจากระบบเรียบร้อยแล้ว');
@@ -336,6 +376,132 @@ function App() {
       'เกิดข้อผิดพลาดในการยืมอุปกรณ์',
     );
     if (ok) goTo({ page: 'my-borrowings' });
+  };
+
+  const handleAddToCart = useCallback(
+    (input: { item: Item; quantity?: number; unitId?: string; serial?: string }) => {
+      const res = addItemToCart(cartRef.current, input);
+      cartRef.current = res.cart;
+      setCart(res.cart);
+      if (res.status === 'duplicate-unit') {
+        showToast(`อุปกรณ์ ${input.serial ?? ''} อยู่ในตะกร้าแล้ว`, 'warning');
+      } else if (res.status === 'max-reached') {
+        showToast(`${input.item.name} เลือกครบจำนวนคงเหลือแล้ว`, 'warning');
+      } else {
+        showToast(
+          `เพิ่ม ${input.item.name}${input.serial ? ` [${input.serial}]` : ''} ลงตะกร้าแล้ว`,
+          'success',
+        );
+      }
+    },
+    [showToast],
+  );
+
+  const handleScanAddToCart = useCallback(
+    async (result: QRScanResult): Promise<{ ok: boolean; message: string }> => {
+      try {
+        const item = items.find((i) => i._id === result.itemId) ?? (await getItem(result.itemId));
+        if (item.status !== 'active' || item.availableQuantity <= 0) {
+          return { ok: false, message: `${item.name} ไม่พร้อมให้ยืมในขณะนี้` };
+        }
+        const unit = await getUnit(result.itemId, result.unitId);
+        if (!unit) {
+          return { ok: false, message: 'ไม่พบรหัสอุปกรณ์ชิ้นนี้ในระบบ' };
+        }
+        if (unit.status !== 'available') {
+          return { ok: false, message: `${item.name} [${unit.serial}] ไม่ว่างในขณะนี้` };
+        }
+
+        const res = addItemToCart(cartRef.current, {
+          item,
+          quantity: 1,
+          unitId: unit._id,
+          serial: unit.serial,
+        });
+        cartRef.current = res.cart;
+        setCart(res.cart);
+
+        if (res.status === 'duplicate-unit') {
+          return { ok: false, message: `${item.name} [${unit.serial}] อยู่ในตะกร้าแล้ว` };
+        }
+        if (res.status === 'max-reached') {
+          return { ok: false, message: `${item.name} เลือกครบจำนวนคงเหลือแล้ว` };
+        }
+        return { ok: true, message: `เพิ่ม ${item.name} [${unit.serial}] ลงตะกร้าแล้ว` };
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'ไม่สามารถตรวจสอบอุปกรณ์ชิ้นนี้ได้',
+        };
+      }
+    },
+    [items],
+  );
+
+  const handleCheckoutCart = async (input: { expectedReturnDate: string; reason: string }) => {
+    if (!user || cart.length === 0) return;
+    const entries = [...cart];
+    if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+    setLoading(true);
+    setActionPopup({ phase: 'loading', message: `กำลังบันทึกการยืม ${entries.length} รายการ...` });
+
+    const succeededKeys = new Set<string>();
+    const failedMessages: string[] = [];
+    const borrowDate = new Date().toISOString();
+
+    for (const entry of entries) {
+      const targetItem: Item = items.find((i) => i._id === entry.itemId) ?? {
+        _id: entry.itemId,
+        name: entry.itemName,
+        category: 'other',
+        totalQuantity: entry.maxAvailable,
+        availableQuantity: entry.maxAvailable,
+        unit: entry.unitLabel,
+        location: entry.location,
+        imageUrl: entry.imageUrl,
+        status: 'active',
+        createdAt: borrowDate,
+      };
+      try {
+        await autoBorrowItem({
+          user,
+          item: targetItem,
+          quantity: entry.quantity,
+          borrowDate,
+          expectedReturnDate: input.expectedReturnDate,
+          reason: input.reason,
+          unitId: entry.unitId,
+        });
+        succeededKeys.add(entry.key);
+      } catch (err) {
+        failedMessages.push(
+          `${entry.itemName}${entry.serial ? ` [${entry.serial}]` : ''}: ${
+            err instanceof Error ? err.message : 'ยืมไม่สำเร็จ'
+          }`,
+        );
+      }
+    }
+
+    setLoading(false);
+    setCart((prev) => prev.filter((e) => !succeededKeys.has(e.key)));
+
+    void Promise.all([fetchItems(), fetchMyBorrowings(user.firebaseUid)]);
+
+    if (failedMessages.length === 0) {
+      setShowCartModal(false);
+      setActionPopup({
+        phase: 'success',
+        message: `ยืมอุปกรณ์ครบ ${succeededKeys.size} รายการแล้ว`,
+      });
+      popupTimerRef.current = window.setTimeout(() => setActionPopup(null), 1000);
+      goTo({ page: 'my-borrowings' });
+    } else {
+      setActionPopup(null);
+      showToast(
+        `ยืมสำเร็จ ${succeededKeys.size}/${entries.length} รายการ — ไม่สำเร็จ: ${failedMessages[0]}`,
+        succeededKeys.size > 0 ? 'warning' : 'error',
+      );
+    }
   };
 
   const handleSelfReturn = async (
@@ -555,8 +721,10 @@ function App() {
           photoURL={auth.currentUser?.photoURL ?? undefined}
           currentPage={route.page}
           notifications={notifications}
+          cartCount={getCartTotalUnits(cart)}
           onNavigate={goTo}
           onOpenScanner={() => setShowGlobalScanner(true)}
+          onOpenCart={() => setShowCartModal(true)}
           onOpenProfile={() => setShowProfileModal(true)}
           onLogout={handleLogout}
         />
@@ -571,9 +739,11 @@ function App() {
           {route.page === 'inventory' && user && (
             <InventoryPage
               items={items}
+              cart={cart}
               loading={itemsLoading}
               userName={user.displayName}
               onSelectItem={(itemId) => goTo({ page: 'item-detail', itemId })}
+              onAddToCart={(item) => handleAddToCart({ item, quantity: 1 })}
             />
           )}
 
@@ -600,6 +770,7 @@ function App() {
                 onBack={() => goTo({ page: 'inventory' })}
                 onSubmitBorrow={handleBorrowSubmit}
                 onSelfReturn={handleSelfReturn}
+                onAddToCart={handleAddToCart}
                 onWarning={(msg) => showToast(msg, 'warning')}
               />
             </Suspense>
@@ -713,6 +884,45 @@ function App() {
         </Suspense>
       )}
 
+      {user &&
+        cart.length > 0 &&
+        (route.page === 'inventory' || route.page === 'item-detail') &&
+        !showCartModal && (
+          <button
+            type="button"
+            className="floating-cart-bar"
+            onClick={() => setShowCartModal(true)}
+          >
+            <span className="floating-cart-icon" aria-hidden="true">
+              <IconShoppingCart size={17} />
+            </span>
+            <span className="floating-cart-text">
+              ตะกร้ายืม <strong className="font-mono">{cart.length}</strong> รายการ (
+              <span className="font-mono">{getCartTotalUnits(cart)}</span> ชิ้น)
+            </span>
+            <span className="floating-cart-cta">ยืนยันยืม</span>
+          </button>
+        )}
+
+      {showCartModal && user && (
+        <Suspense fallback={null}>
+          <CartModal
+            entries={cart}
+            loading={loading}
+            onClose={() => setShowCartModal(false)}
+            onUpdateQuantity={(key, nextQty) =>
+              setCart((prev) => updateCartQuantity(prev, key, nextQty))
+            }
+            onRemoveEntry={(key) => setCart((prev) => removeCartEntry(prev, key))}
+            onClearCart={() => {
+              setCart([]);
+              showToast('ล้างตะกร้าเรียบร้อยแล้ว');
+            }}
+            onCheckout={handleCheckoutCart}
+          />
+        </Suspense>
+      )}
+
       {showGlobalScanner && (
         <Suspense fallback={null}>
           <QRScanner
@@ -720,6 +930,12 @@ function App() {
             onResult={(res) => {
               setShowGlobalScanner(false);
               goTo({ page: 'item-detail', itemId: res.itemId, unitId: res.unitId });
+            }}
+            onAddToCart={handleScanAddToCart}
+            cartCount={getCartTotalUnits(cart)}
+            onOpenCart={() => {
+              setShowGlobalScanner(false);
+              setShowCartModal(true);
             }}
           />
         </Suspense>

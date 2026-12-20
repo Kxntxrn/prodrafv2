@@ -1,6 +1,13 @@
-import { useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useState, type ChangeEvent } from 'react';
 import { ConfirmModal } from '../../components/ConfirmModal';
-import { IconFileText, IconPlus, IconSearch, IconTag, IconUpload } from '../../components/Icons';
+import {
+  IconFileText,
+  IconPlus,
+  IconPrinter,
+  IconSearch,
+  IconTag,
+  IconUpload,
+} from '../../components/Icons';
 import type { Item } from '../../lib/db';
 import {
   downloadCsv,
@@ -8,6 +15,10 @@ import {
   parseItemsCsv,
   type CsvImportItemRow,
 } from '../../utils/format';
+
+const BulkQrPrintModal = lazy(() =>
+  import('../../components/BulkQrPrintModal').then((m) => ({ default: m.BulkQrPrintModal })),
+);
 
 interface AdminInventoryTabProps {
   items: Item[];
@@ -30,6 +41,7 @@ export function AdminInventoryTab({
 }: AdminInventoryTabProps) {
   const [inventorySearch, setInventorySearch] = useState('');
   const [pendingCsvRows, setPendingCsvRows] = useState<CsvImportItemRow[] | null>(null);
+  const [showBulkPrint, setShowBulkPrint] = useState(false);
 
   const filteredInventory = items.filter((item) => {
     const q = inventorySearch.trim().toLowerCase();
@@ -89,6 +101,15 @@ export function AdminInventoryTab({
           />
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="btn-sm btn-edit"
+            disabled={items.length === 0}
+            onClick={() => setShowBulkPrint(true)}
+          >
+            <IconPrinter size={14} />
+            <span>พิมพ์ป้าย QR รวม</span>
+          </button>
           <button type="button" className="btn-sm btn-edit" onClick={handleDownloadCsvTemplate}>
             <IconFileText size={14} />
             <span>ไฟล์ตัวอย่าง CSV</span>
@@ -242,6 +263,16 @@ export function AdminInventoryTab({
             await onImportCsv(rows);
           }}
         />
+      )}
+
+      {showBulkPrint && (
+        <Suspense fallback={null}>
+          <BulkQrPrintModal
+            items={items}
+            onClose={() => setShowBulkPrint(false)}
+            onToast={onToast}
+          />
+        </Suspense>
       )}
     </div>
   );

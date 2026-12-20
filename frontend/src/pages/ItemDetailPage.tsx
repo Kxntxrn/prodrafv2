@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { IconArrowLeft, IconMapPin, IconQr } from '../components/Icons';
+import { IconArrowLeft, IconMapPin, IconQr, IconShoppingCart } from '../components/Icons';
 import { listUnits, type Borrowing, type Item, type Unit } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
 import { getCategoryLabel, parseSerialNumbers, sanitizeImageUrl } from '../utils/format';
@@ -29,6 +29,7 @@ interface ItemDetailPageProps {
     condition?: 'normal' | 'damaged',
     returnNote?: string,
   ) => Promise<void>;
+  onAddToCart: (input: { item: Item; quantity: number; unitId?: string; serial?: string }) => void;
   onWarning: (message: string) => void;
 }
 
@@ -46,6 +47,7 @@ export function ItemDetailPage({
   onBack,
   onSubmitBorrow,
   onSelfReturn,
+  onAddToCart,
   onWarning,
 }: ItemDetailPageProps) {
   const [borrowQty, setBorrowQty] = useState(1);
@@ -336,13 +338,33 @@ export function ItemDetailPage({
               />
             </div>
 
-            <button type="submit" className="form-submit-btn" disabled={cannotBorrow || loading}>
-              {scannedUnit && scannedUnit.status !== 'available'
-                ? 'ชิ้นนี้กำลังถูกยืมหรือไม่พร้อมใช้งาน'
-                : item.availableQuantity === 0
-                  ? 'สินค้าหมด ไม่สามารถยืมได้'
-                  : 'ยืนยันการยืมทันที'}
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button type="submit" className="form-submit-btn" disabled={cannotBorrow || loading}>
+                {scannedUnit && scannedUnit.status !== 'available'
+                  ? 'ชิ้นนี้กำลังถูกยืมหรือไม่พร้อมใช้งาน'
+                  : item.availableQuantity === 0
+                    ? 'สินค้าหมด ไม่สามารถยืมได้'
+                    : 'ยืนยันการยืมทันที'}
+              </button>
+
+              {!cannotBorrow && (
+                <button
+                  type="button"
+                  className="btn-sm btn-edit"
+                  style={{ width: '100%', minHeight: '42px', fontSize: '13.5px' }}
+                  disabled={loading}
+                  onClick={() => {
+                    const qty = isLockedToSingleUnit ? 1 : borrowQty;
+                    const unitId = qty === 1 ? chosenUnitId || undefined : undefined;
+                    const unitObj = unitId ? units.find((u) => u._id === unitId) : undefined;
+                    onAddToCart({ item, quantity: qty, unitId, serial: unitObj?.serial });
+                  }}
+                >
+                  <IconShoppingCart size={15} />
+                  <span>เพิ่มลงตะกร้า</span>
+                </button>
+              )}
+            </div>
           </form>
         </div>
       </div>

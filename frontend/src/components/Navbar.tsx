@@ -16,6 +16,7 @@ import {
   IconQr,
   IconScan,
   IconShield,
+  IconShoppingCart,
   IconUser,
   IconX,
 } from './Icons';
@@ -33,8 +34,10 @@ interface NavbarProps {
   photoURL?: string;
   currentPage: AppRoute['page'];
   notifications: AppNotification[];
+  cartCount: number;
   onNavigate: (route: AppRoute) => void;
   onOpenScanner: () => void;
+  onOpenCart: () => void;
   onOpenProfile: () => void;
   onLogout: () => void;
 }
@@ -79,8 +82,10 @@ export function Navbar({
   photoURL,
   currentPage,
   notifications,
+  cartCount,
   onNavigate,
   onOpenScanner,
+  onOpenCart,
   onOpenProfile,
   onLogout,
 }: NavbarProps) {
@@ -345,6 +350,16 @@ export function Navbar({
           </button>
 
           <span className="nav-divider" aria-hidden="true" />
+
+          <button
+            type="button"
+            className="notif-btn cart-nav-btn"
+            aria-label={cartCount > 0 ? `ตะกร้ายืม ${cartCount} ชิ้น` : 'ตะกร้ายืม'}
+            onClick={onOpenCart}
+          >
+            <IconShoppingCart size={17} />
+            {cartCount > 0 && <span className="notif-badge tabular-nums">{cartCount}</span>}
+          </button>
 
           <button
             ref={notifTriggerRef}
