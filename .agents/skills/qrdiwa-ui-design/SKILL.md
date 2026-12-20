@@ -27,6 +27,10 @@ Follow this checklist whenever building or editing UI in `frontend/src/`.
   - Out/Overdue (`หมด`): `--color-danger-dot` (`#ff3b30`), `--color-danger-bg`, `--color-danger` (`#c81e1e`)
   - Warning/Maintenance: `--color-warning-dot` (`#ff9500`), `--color-warning-bg`, `--color-warning` (`#b45309`)
 - Typography: `IBM Plex Sans Thai` for UI copy and `.font-mono` (`Source Code Pro` with `tabular-nums`) for stock counts, serial numbers, IDs, dates, and keyboard shortcuts.
+- **Dark Mode — iOS 26/27 Midnight Liquid Glass (`:root[data-theme='dark']`):**
+  - Switched via `Light / Dark / System` control inside the Profile Popover Menu (`frontend/src/utils/theme.ts`), with FOUC-prevention script in `frontend/index.html`.
+  - Deep midnight canvas (`#0b1220`), smoked frosted glass panels (`rgba(15,25,44,0.76)`), specular rims, Sky Blue `#3b9cff` primary, and readable ink (`#f1f5f9` / `#cbd5e1` / `#94a3b8`).
+  - **QR scan safety:** always keep QR code preview frames (`QRCodeCard`, print windows) on crisp `#ffffff` background in both light and dark modes.
 - Prefer CSS custom properties over hardcoded colors in `App.css` and components.
 
 ## 2. Layout & Navigation Architecture (Preserved)

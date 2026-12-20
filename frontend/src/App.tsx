@@ -46,6 +46,12 @@ import {
 } from './utils/cart';
 import { getOverdueDays, type CsvImportItemRow } from './utils/format';
 import { navigateTo, parseHashRoute, type AppRoute } from './utils/router';
+import {
+  applyThemeToDocument,
+  loadThemePreference,
+  saveThemePreference,
+  type ThemePreference,
+} from './utils/theme';
 
 const ItemDetailPage = lazy(() =>
   import('./pages/ItemDetailPage').then((m) => ({ default: m.ItemDetailPage })),
@@ -112,6 +118,17 @@ function App() {
   const [cart, setCart] = useState<CartEntry[]>(() => loadCart());
   const cartRef = useRef<CartEntry[]>(cart);
   const [showCartModal, setShowCartModal] = useState(false);
+  const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
+
+  useEffect(() => {
+    applyThemeToDocument(themePref);
+    saveThemePreference(themePref);
+    if (themePref !== 'system' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyThemeToDocument('system');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [themePref]);
 
   useEffect(() => {
     cartRef.current = cart;
@@ -528,6 +545,80 @@ function App() {
     }
   };
 
+  const handleBatchReturn = async (borrowingIds: string[]) => {
+    if (!user || borrowingIds.length === 0) return;
+    if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+    setLoading(true);
+    setActionPopup({
+      phase: 'loading',
+      message: `กำลังบันทึกการคืน ${borrowingIds.length} รายการ...`,
+    });
+
+    let succeeded = 0;
+    let firstError = '';
+    for (const id of borrowingIds) {
+      try {
+        await autoReturnBorrowing({ borrowingId: id, user, condition: 'normal' });
+        succeeded += 1;
+      } catch (err) {
+        if (!firstError) {
+          firstError = err instanceof Error ? err.message : 'คืนไม่สำเร็จ';
+        }
+      }
+    }
+
+    setLoading(false);
+    void Promise.all([fetchMyBorrowings(user.firebaseUid), fetchItems()]);
+
+    if (succeeded === borrowingIds.length) {
+      setActionPopup({ phase: 'success', message: `คืนอุปกรณ์ครบ ${succeeded} รายการแล้ว` });
+      popupTimerRef.current = window.setTimeout(() => setActionPopup(null), 1000);
+    } else {
+      setActionPopup(null);
+      showToast(
+        `คืนสำเร็จ ${succeeded}/${borrowingIds.length} รายการ — ${firstError}`,
+        succeeded > 0 ? 'warning' : 'error',
+      );
+    }
+  };
+
+  const handleBorrowAgain = (borrow: Borrowing) => {
+    let added = 0;
+    let unavailableName = '';
+    for (const line of borrow.items) {
+      const targetItem = items.find((i) => i._id === line.itemId);
+      if (!targetItem || targetItem.availableQuantity <= 0 || targetItem.status !== 'active') {
+        if (!unavailableName) unavailableName = line.itemName;
+        continue;
+      }
+      const res = addItemToCart(cartRef.current, {
+        item: targetItem,
+        quantity: Math.min(Math.max(1, line.quantity), targetItem.availableQuantity),
+      });
+      cartRef.current = res.cart;
+      setCart(res.cart);
+      if (res.status === 'added' || res.status === 'incremented') {
+        added += 1;
+      }
+    }
+    if (added > 0) {
+      setShowCartModal(true);
+      showToast(
+        unavailableName
+          ? `เพิ่มรายการที่ว่างลงตะกร้าแล้ว (${unavailableName} ไม่พร้อมยืม)`
+          : 'เพิ่มรายการลงตะกร้าพร้อมยืมซ้ำแล้ว',
+        unavailableName ? 'warning' : 'success',
+      );
+    } else {
+      showToast(
+        unavailableName
+          ? `${unavailableName} ยังไม่พร้อมให้ยืมในขณะนี้`
+          : 'ไม่พบอุปกรณ์ในคลังสำหรับยืมซ้ำ',
+        'warning',
+      );
+    }
+  };
+
   const handleExtendBorrow = async (
     borrowingId: string,
     newExpectedReturnDate: string,
@@ -722,6 +813,8 @@ function App() {
           currentPage={route.page}
           notifications={notifications}
           cartCount={getCartTotalUnits(cart)}
+          themePref={themePref}
+          onChangeTheme={setThemePref}
           onNavigate={goTo}
           onOpenScanner={() => setShowGlobalScanner(true)}
           onOpenCart={() => setShowCartModal(true)}
@@ -795,6 +888,8 @@ function App() {
                 loading={loading}
                 onReturn={handleSelfReturn}
                 onExtend={handleExtendBorrow}
+                onBatchReturn={handleBatchReturn}
+                onBorrowAgain={handleBorrowAgain}
                 onBrowseInventory={() => goTo({ page: 'inventory' })}
               />
             </Suspense>

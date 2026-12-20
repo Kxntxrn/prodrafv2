@@ -75,7 +75,9 @@ export function QRCodeCard({ unit, itemName }: QRCodeCardProps) {
         boxShadow: 'var(--shadow-sm)',
       }}
     >
-      <canvas ref={canvasRef} />
+      <div style={{ background: '#ffffff', padding: '8px', borderRadius: '8px', lineHeight: 0 }}>
+        <canvas ref={canvasRef} />
+      </div>
       <span
         className="font-mono"
         style={{ fontSize: '13px', color: 'var(--color-text-primary)', fontWeight: 600 }}

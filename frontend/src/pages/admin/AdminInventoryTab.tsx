@@ -1,6 +1,8 @@
 import { lazy, Suspense, useState, type ChangeEvent } from 'react';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import {
+  IconClipboardCheck,
+  IconDownload,
   IconFileText,
   IconPlus,
   IconPrinter,
@@ -18,6 +20,9 @@ import {
 
 const BulkQrPrintModal = lazy(() =>
   import('../../components/BulkQrPrintModal').then((m) => ({ default: m.BulkQrPrintModal })),
+);
+const StockAuditModal = lazy(() =>
+  import('../../components/StockAuditModal').then((m) => ({ default: m.StockAuditModal })),
 );
 
 interface AdminInventoryTabProps {
@@ -42,6 +47,7 @@ export function AdminInventoryTab({
   const [inventorySearch, setInventorySearch] = useState('');
   const [pendingCsvRows, setPendingCsvRows] = useState<CsvImportItemRow[] | null>(null);
   const [showBulkPrint, setShowBulkPrint] = useState(false);
+  const [showStockAudit, setShowStockAudit] = useState(false);
 
   const filteredInventory = items.filter((item) => {
     const q = inventorySearch.trim().toLowerCase();
@@ -54,6 +60,39 @@ export function AdminInventoryTab({
       (item.description && item.description.toLowerCase().includes(q))
     );
   });
+
+  const handleExportInventoryCsv = () => {
+    const rows = filteredInventory.map((item) => [
+      item.name,
+      getCategoryLabel(item.category),
+      String(item.availableQuantity),
+      String(item.totalQuantity),
+      item.unit,
+      item.location || '',
+      item.status === 'active'
+        ? 'ใช้งานปกติ'
+        : item.status === 'maintenance'
+          ? 'ซ่อมบำรุง'
+          : 'เลิกใช้งาน',
+      item.description || '',
+    ]);
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsv(
+      `qrdiwa-inventory-${stamp}.csv`,
+      [
+        'ชื่อสินค้า',
+        'หมวดหมู่',
+        'พร้อมยืม',
+        'ทั้งหมด',
+        'หน่วยนับ',
+        'สถานที่',
+        'สถานะ',
+        'รายละเอียด',
+      ],
+      rows,
+    );
+    onToast(`ส่งออกข้อมูลคลัง (${rows.length} รายการ) แล้ว`, 'success');
+  };
 
   const handleDownloadCsvTemplate = () => {
     downloadCsv(
@@ -105,10 +144,28 @@ export function AdminInventoryTab({
             type="button"
             className="btn-sm btn-edit"
             disabled={items.length === 0}
+            onClick={() => setShowStockAudit(true)}
+          >
+            <IconClipboardCheck size={14} />
+            <span>ตรวจนับสต็อก</span>
+          </button>
+          <button
+            type="button"
+            className="btn-sm btn-edit"
+            disabled={items.length === 0}
             onClick={() => setShowBulkPrint(true)}
           >
             <IconPrinter size={14} />
             <span>พิมพ์ป้าย QR รวม</span>
+          </button>
+          <button
+            type="button"
+            className="btn-sm btn-edit"
+            disabled={filteredInventory.length === 0}
+            onClick={handleExportInventoryCsv}
+          >
+            <IconDownload size={14} />
+            <span>Export CSV</span>
           </button>
           <button type="button" className="btn-sm btn-edit" onClick={handleDownloadCsvTemplate}>
             <IconFileText size={14} />
@@ -270,6 +327,16 @@ export function AdminInventoryTab({
           <BulkQrPrintModal
             items={items}
             onClose={() => setShowBulkPrint(false)}
+            onToast={onToast}
+          />
+        </Suspense>
+      )}
+
+      {showStockAudit && (
+        <Suspense fallback={null}>
+          <StockAuditModal
+            items={items}
+            onClose={() => setShowStockAudit(false)}
             onToast={onToast}
           />
         </Suspense>

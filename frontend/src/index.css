@@ -88,6 +88,73 @@
   --shadow-lg: 0 22px 48px -12px rgba(15, 39, 74, 0.18);
 }
 
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* iOS 26/27 Midnight Liquid Glass — Smoked Sky Blue (Dark Mode) */
+  --bg-base: #0b1220;
+  --bg-surface: rgba(15, 25, 44, 0.76);
+  --bg-surface-strong: rgba(17, 29, 52, 0.9);
+  --bg-surface-hover: rgba(24, 39, 68, 0.88);
+  --bg-subtle: rgba(30, 46, 76, 0.56);
+  --bg-card: rgba(16, 27, 48, 0.74);
+  --bg-muted: rgba(148, 163, 184, 0.18);
+
+  --glass-border: rgba(148, 197, 255, 0.18);
+  --glass-border-subtle: rgba(148, 163, 184, 0.18);
+  --glass-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 102, 235, 0.14),
+    0 14px 32px -12px rgba(2, 6, 23, 0.68), 0 2px 8px rgba(2, 6, 23, 0.42);
+  --glass-shadow-hover:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(59, 156, 255, 0.2),
+    0 18px 38px -10px rgba(0, 102, 235, 0.28), 0 4px 12px rgba(2, 6, 23, 0.5);
+
+  --color-ink: #f1f5f9;
+  --color-ink-soft: #e2e8f0;
+
+  --color-primary: #3b9cff;
+  --color-primary-hover: #58abff;
+  --color-primary-dark: #2584eb;
+  --color-primary-light: #7cc0ff;
+  --color-primary-soft: rgba(59, 156, 255, 0.18);
+  --color-primary-border: rgba(96, 165, 250, 0.36);
+  --color-primary-glow: rgba(59, 156, 255, 0.28);
+
+  --color-secondary: #cbd5e1;
+  --color-secondary-light: #94a3b8;
+
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #94a3b8;
+
+  --color-success: #34d399;
+  --color-success-bg: rgba(16, 185, 129, 0.2);
+  --color-success-border: rgba(52, 211, 153, 0.35);
+  --color-success-dot: #34d399;
+
+  --color-warning: #fbbf24;
+  --color-warning-bg: rgba(251, 191, 36, 0.18);
+  --color-warning-border: rgba(251, 191, 36, 0.34);
+  --color-warning-dot: #fbbf24;
+
+  --color-danger: #f87171;
+  --color-danger-bg: rgba(248, 113, 113, 0.18);
+  --color-danger-border: rgba(248, 113, 113, 0.34);
+  --color-danger-dot: #f87171;
+
+  --color-info: #60a5fa;
+  --color-info-bg: rgba(59, 156, 255, 0.18);
+  --color-info-border: rgba(96, 165, 250, 0.34);
+
+  --border-color: rgba(148, 163, 184, 0.2);
+  --border-strong: rgba(148, 163, 184, 0.34);
+  --border-focus: #58abff;
+
+  --shadow-sm: 0 2px 10px rgba(2, 6, 23, 0.45);
+  --shadow-md: 0 12px 28px -6px rgba(2, 6, 23, 0.62);
+  --shadow-lg: 0 24px 52px -12px rgba(2, 6, 23, 0.78);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -113,6 +180,21 @@ body {
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme='dark'] body {
+  background-image:
+    radial-gradient(at 10% 8%, rgba(14, 165, 233, 0.22) 0px, transparent 50%),
+    radial-gradient(at 88% 12%, rgba(99, 102, 241, 0.2) 0px, transparent 48%),
+    radial-gradient(at 78% 86%, rgba(2, 132, 199, 0.18) 0px, transparent 50%),
+    radial-gradient(at 16% 88%, rgba(30, 64, 175, 0.24) 0px, transparent 50%);
+}
+
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+}
+:root[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(59, 156, 255, 0.55);
 }
 
 .tabular-nums {

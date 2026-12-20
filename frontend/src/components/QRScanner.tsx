@@ -17,10 +17,19 @@ export interface QRScanResult {
   serial: string;
 }
 
+export interface ContinuousScanConfig {
+  label: string;
+  hint: string;
+  buttonLabel?: string;
+  onScan: (result: QRScanResult) => Promise<{ ok: boolean; message: string }>;
+}
+
 interface QRScannerProps {
   onResult: (result: QRScanResult) => void;
   onClose: () => void;
   onAddToCart?: (result: QRScanResult) => Promise<{ ok: boolean; message: string }>;
+  onQuickReturn?: (result: QRScanResult) => Promise<{ ok: boolean; message: string }>;
+  continuousAction?: ContinuousScanConfig;
   cartCount?: number;
   onOpenCart?: () => void;
 }
@@ -33,6 +42,8 @@ export function QRScanner({
   onResult,
   onClose,
   onAddToCart,
+  onQuickReturn,
+  continuousAction,
   cartCount = 0,
   onOpenCart,
 }: QRScannerProps) {
@@ -43,16 +54,21 @@ export function QRScanner({
   const rafRef = useRef<number>(0);
   const lastScanRef = useRef<number>(0);
   const resolvedRef = useRef(false);
-  const modeRef = useRef<'open' | 'cart'>('open');
+  const initialMode: 'open' | 'cart' | 'return' | 'custom' = continuousAction ? 'custom' : 'open';
+  const modeRef = useRef<'open' | 'cart' | 'return' | 'custom'>(initialMode);
   const cartBusyRef = useRef(false);
   const lastCartScanRef = useRef<{ key: string; at: number } | null>(null);
   const onAddToCartRef = useRef(onAddToCart);
+  const onQuickReturnRef = useRef(onQuickReturn);
+  const continuousActionRef = useRef(continuousAction);
 
-  const [mode, setMode] = useState<'open' | 'cart'>('open');
+  const [mode, setMode] = useState<'open' | 'cart' | 'return' | 'custom'>(initialMode);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [manualInput, setManualInput] = useState('');
   const [manualError, setManualError] = useState<string | null>(null);
   const [scanFeedback, setScanFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [returnedCount, setReturnedCount] = useState(0);
+  const [customScanCount, setCustomScanCount] = useState(0);
 
   useEffect(() => {
     modeRef.current = mode;
@@ -61,6 +77,14 @@ export function QRScanner({
   useEffect(() => {
     onAddToCartRef.current = onAddToCart;
   }, [onAddToCart]);
+
+  useEffect(() => {
+    onQuickReturnRef.current = onQuickReturn;
+  }, [onQuickReturn]);
+
+  useEffect(() => {
+    continuousActionRef.current = continuousAction;
+  }, [continuousAction]);
 
   const stopStream = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -75,7 +99,17 @@ export function QRScanner({
 
   const handleDecoded = useCallback(
     async (decoded: QRScanResult) => {
-      if (modeRef.current === 'cart' && onAddToCartRef.current) {
+      const currentMode = modeRef.current;
+      const continuousHandler =
+        currentMode === 'cart'
+          ? onAddToCartRef.current
+          : currentMode === 'return'
+            ? onQuickReturnRef.current
+            : currentMode === 'custom'
+              ? continuousActionRef.current?.onScan
+              : undefined;
+
+      if (continuousHandler) {
         const key = `${decoded.itemId}::${decoded.unitId}`;
         const now = Date.now();
         if (
@@ -89,8 +123,13 @@ export function QRScanner({
         cartBusyRef.current = true;
         lastCartScanRef.current = { key, at: now };
         try {
-          const res = await onAddToCartRef.current(decoded);
+          const res = await continuousHandler(decoded);
           setScanFeedback(res);
+          if (res.ok && currentMode === 'return') {
+            setReturnedCount((c) => c + 1);
+          } else if (res.ok && currentMode === 'custom') {
+            setCustomScanCount((c) => c + 1);
+          }
           if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
             navigator.vibrate(res.ok ? 40 : [20, 40, 20]);
           }
@@ -135,7 +174,7 @@ export function QRScanner({
             const decoded = decodeQrContent(code.data);
             if (decoded) {
               void handleDecoded(decoded);
-              if (modeRef.current !== 'cart') return;
+              if (modeRef.current === 'open') return;
             }
           }
         }
@@ -186,23 +225,25 @@ export function QRScanner({
       return;
     }
     setManualError(null);
-    if (mode === 'cart') setManualInput('');
+    if (mode !== 'open') setManualInput('');
     void handleDecoded(decoded);
   };
+
+  const isContinuousMode = mode !== 'open';
 
   return (
     <ModalDialog open onClose={handleClose} ariaLabelledBy={titleId} maxWidth="430px">
       <div className="modal-header">
         <h1 id={titleId} className="modal-title">
           <IconScan size={17} />
-          <span>สแกน QR Code</span>
+          <span>{continuousAction ? continuousAction.label : 'สแกน QR Code'}</span>
         </h1>
         <button type="button" className="close-btn" aria-label="ปิด" onClick={handleClose}>
           <IconX size={18} />
         </button>
       </div>
 
-      {onAddToCart && (
+      {!continuousAction && (onAddToCart || onQuickReturn) && (
         <div className="scanner-mode-tabs" role="tablist" aria-label="โหมดการสแกน">
           <button
             type="button"
@@ -214,21 +255,39 @@ export function QRScanner({
               setScanFeedback(null);
             }}
           >
-            เปิดดูอุปกรณ์
+            {onQuickReturn ? 'ตรวจสอบ / ผูกใบยืม' : 'เปิดดูอุปกรณ์'}
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'cart'}
-            className={`scanner-mode-tab ${mode === 'cart' ? 'active' : ''}`}
-            onClick={() => {
-              setMode('cart');
-              lastCartScanRef.current = null;
-            }}
-          >
-            <IconShoppingCart size={14} />
-            <span>สแกนใส่ตะกร้า</span>
-          </button>
+          {onAddToCart && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'cart'}
+              className={`scanner-mode-tab ${mode === 'cart' ? 'active' : ''}`}
+              onClick={() => {
+                setMode('cart');
+                lastCartScanRef.current = null;
+              }}
+            >
+              <IconShoppingCart size={14} />
+              <span>สแกนใส่ตะกร้า</span>
+            </button>
+          )}
+          {onQuickReturn && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'return'}
+              className={`scanner-mode-tab ${mode === 'return' ? 'active' : ''}`}
+              onClick={() => {
+                setMode('return');
+                setScanFeedback(null);
+                lastCartScanRef.current = null;
+              }}
+            >
+              <IconCheckCircle size={14} />
+              <span>สแกนรับคืนต่อเนื่อง</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -264,12 +323,26 @@ export function QRScanner({
           >
             {mode === 'cart'
               ? 'ยิงสแกนหลายชิ้นต่อเนื่องได้ทันที ระบบจะสะสมลงตะกร้าให้'
-              : 'จัดให้ QR Code อยู่กลางเฟรมเพื่อสแกนอัตโนมัติ'}
+              : mode === 'return'
+                ? 'สแกน QR ไล่ทีละชิ้นเพื่อรับคืนเข้าสต็อกทันที'
+                : mode === 'custom' && continuousAction
+                  ? continuousAction.hint
+                  : 'จัดให้ QR Code อยู่กลางเฟรมเพื่อสแกนอัตโนมัติ'}
           </div>
         </div>
       )}
 
-      {mode === 'cart' && scanFeedback && (
+      {mode === 'return' && returnedCount > 0 && (
+        <div className="scanner-count-pill font-mono">รับคืนแล้ว {returnedCount} ชิ้นในรอบนี้</div>
+      )}
+
+      {mode === 'custom' && customScanCount > 0 && (
+        <div className="scanner-count-pill font-mono">
+          สแกนสำเร็จ {customScanCount} ชิ้นในรอบนี้
+        </div>
+      )}
+
+      {isContinuousMode && scanFeedback && (
         <div className={`scanner-feedback ${scanFeedback.ok ? 'ok' : 'warn'}`} role="status">
           {scanFeedback.ok ? <IconCheckCircle size={16} /> : <IconAlertCircle size={16} />}
           <span>{scanFeedback.message}</span>
@@ -300,7 +373,13 @@ export function QRScanner({
             }}
           />
           <button type="submit" className="btn-sm btn-approve" style={{ whiteSpace: 'nowrap' }}>
-            {mode === 'cart' ? 'เพิ่มลงตะกร้า' : 'เปิดดู'}
+            {mode === 'cart'
+              ? 'เพิ่มลงตะกร้า'
+              : mode === 'return'
+                ? 'รับคืน'
+                : mode === 'custom'
+                  ? (continuousAction?.buttonLabel ?? 'บันทึก')
+                  : 'เปิดดู'}
           </button>
         </div>
         {manualError && (

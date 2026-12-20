@@ -10,9 +10,11 @@ import {
   IconPlus,
   IconSearch,
   IconShoppingCart,
+  IconStar,
 } from '../components/Icons';
 import type { Item } from '../lib/db';
 import { getItemReservedInCart, type CartEntry } from '../utils/cart';
+import { loadFavoriteIds, saveFavoriteIds, toggleFavoriteId } from '../utils/favorites';
 import { getCategoryLabel, sanitizeImageUrl } from '../utils/format';
 
 interface InventoryPageProps {
@@ -50,9 +52,21 @@ export function InventoryPage({
   const [selectedLocation, setSelectedLocation] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavoriteIds());
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(readInitialView);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
+  const handleToggleFavorite = (itemId: string) => {
+    setFavoriteIds((prev) => {
+      const next = toggleFavoriteId(prev, itemId);
+      saveFavoriteIds(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -92,6 +106,7 @@ export function InventoryPage({
     selectedCategory !== 'all' ||
     selectedLocation !== 'all' ||
     onlyAvailable ||
+    onlyFavorites ||
     sortBy !== 'default';
 
   const resetFilters = () => {
@@ -99,6 +114,7 @@ export function InventoryPage({
     setSelectedCategory('all');
     setSelectedLocation('all');
     setOnlyAvailable(false);
+    setOnlyFavorites(false);
     setSortBy('default');
     setVisibleCount(PAGE_SIZE);
   };
@@ -107,6 +123,7 @@ export function InventoryPage({
     const term = searchTerm.trim().toLowerCase();
     const list = items.filter((item) => {
       if (onlyAvailable && item.availableQuantity <= 0) return false;
+      if (onlyFavorites && !favoriteSet.has(item._id)) return false;
       if (selectedCategory !== 'all' && item.category !== selectedCategory) return false;
       if (selectedLocation !== 'all' && (item.location?.trim() || '') !== selectedLocation) {
         return false;
@@ -128,8 +145,24 @@ export function InventoryPage({
     if (sortBy === 'name-asc') {
       return [...list].sort((a, b) => a.name.localeCompare(b.name, 'th'));
     }
+    if (favoriteSet.size > 0) {
+      return [...list].sort((a, b) => {
+        const aFav = favoriteSet.has(a._id) ? 0 : 1;
+        const bFav = favoriteSet.has(b._id) ? 0 : 1;
+        return aFav - bFav;
+      });
+    }
     return list;
-  }, [items, searchTerm, selectedCategory, selectedLocation, onlyAvailable, sortBy]);
+  }, [
+    items,
+    searchTerm,
+    selectedCategory,
+    selectedLocation,
+    onlyAvailable,
+    onlyFavorites,
+    favoriteSet,
+    sortBy,
+  ]);
 
   const visibleItems = filteredItems.slice(0, visibleCount);
   const hasMore = visibleItems.length < filteredItems.length;
@@ -230,6 +263,19 @@ export function InventoryPage({
             >
               <span className="status-dot-green" aria-hidden="true" />
               <span>พร้อมยืมเท่านั้น</span>
+            </button>
+
+            <button
+              type="button"
+              className={`filter-chip favorite-chip ${onlyFavorites ? 'active' : ''}`}
+              aria-pressed={onlyFavorites}
+              onClick={() => {
+                setOnlyFavorites((v) => !v);
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
+              <IconStar size={13} filled={onlyFavorites} />
+              <span>รายการโปรด ({favoriteIds.length})</span>
             </button>
 
             <button
@@ -369,8 +415,21 @@ export function InventoryPage({
                 const available = item.availableQuantity > 0;
                 const inCartQty = getItemReservedInCart(cart, item._id);
                 const canAddMore = available && inCartQty < item.availableQuantity;
+                const isFav = favoriteSet.has(item._id);
                 return (
                   <article key={item._id} className="item-card">
+                    <button
+                      type="button"
+                      className={`card-fav-btn ${isFav ? 'active' : ''}`}
+                      aria-label={
+                        isFav ? `เลิกปักหมุด ${item.name}` : `ปักหมุด ${item.name} เป็นรายการโปรด`
+                      }
+                      aria-pressed={isFav}
+                      title={isFav ? 'เลิกปักหมุด' : 'ปักหมุดรายการโปรด'}
+                      onClick={() => handleToggleFavorite(item._id)}
+                    >
+                      <IconStar size={14} filled={isFav} />
+                    </button>
                     <button
                       type="button"
                       className="item-card-main"
@@ -463,8 +522,21 @@ export function InventoryPage({
                 const available = item.availableQuantity > 0;
                 const inCartQty = getItemReservedInCart(cart, item._id);
                 const canAddMore = available && inCartQty < item.availableQuantity;
+                const isFav = favoriteSet.has(item._id);
                 return (
                   <div key={item._id} className="item-list-row">
+                    <button
+                      type="button"
+                      className={`list-fav-btn ${isFav ? 'active' : ''}`}
+                      aria-label={
+                        isFav ? `เลิกปักหมุด ${item.name}` : `ปักหมุด ${item.name} เป็นรายการโปรด`
+                      }
+                      aria-pressed={isFav}
+                      title={isFav ? 'เลิกปักหมุด' : 'ปักหมุดรายการโปรด'}
+                      onClick={() => handleToggleFavorite(item._id)}
+                    >
+                      <IconStar size={15} filled={isFav} />
+                    </button>
                     <button
                       type="button"
                       className="item-list-row-main"

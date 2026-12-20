@@ -13,11 +13,59 @@ interface BulkQrPrintModalProps {
 
 const FETCH_BATCH_SIZE = 8;
 
+type LabelSizePreset = 'large' | 'medium' | 'compact';
+
+const LABEL_PRESETS: Record<
+  LabelSizePreset,
+  {
+    label: string;
+    cols: number;
+    qrPx: number;
+    padding: string;
+    gap: string;
+    serialSize: string;
+    itemSize: string;
+    locSize: string;
+  }
+> = {
+  large: {
+    label: 'ใหญ่ (3 คอลัมน์)',
+    cols: 3,
+    qrPx: 132,
+    padding: '12px 8px',
+    gap: '10px',
+    serialSize: '12px',
+    itemSize: '11px',
+    locSize: '10px',
+  },
+  medium: {
+    label: 'กลาง (4 คอลัมน์)',
+    cols: 4,
+    qrPx: 96,
+    padding: '8px 6px',
+    gap: '8px',
+    serialSize: '10.5px',
+    itemSize: '9.5px',
+    locSize: '8.5px',
+  },
+  compact: {
+    label: 'จิ๋ว (5 คอลัมน์)',
+    cols: 5,
+    qrPx: 72,
+    padding: '6px 4px',
+    gap: '6px',
+    serialSize: '9px',
+    itemSize: '8.5px',
+    locSize: '8px',
+  },
+};
+
 export function BulkQrPrintModal({ items, onClose, onToast }: BulkQrPrintModalProps) {
   const titleId = useId();
   const [search, setSearch] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [labelSize, setLabelSize] = useState<LabelSizePreset>('large');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [printing, setPrinting] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -144,10 +192,11 @@ export function BulkQrPrintModal({ items, onClose, onToast }: BulkQrPrintModalPr
       }
 
       win.document.open();
+      const preset = LABEL_PRESETS[labelSize];
       win.document.write(`
         <html>
           <head>
-            <title>QR Labels A4 (${cards.length} ป้าย)</title>
+            <title>QR Labels A4 (${cards.length} ป้าย · ${preset.cols} คอลัมน์)</title>
             <style>
               @page { size: A4; margin: 10mm; }
               body {
@@ -158,13 +207,13 @@ export function BulkQrPrintModal({ items, onClose, onToast }: BulkQrPrintModalPr
               }
               .grid {
                 display: grid;
-                grid-template-columns: repeat(3, 1fr);
-                gap: 10px;
+                grid-template-columns: repeat(${preset.cols}, 1fr);
+                gap: ${preset.gap};
               }
               .label {
                 border: 1px dashed #cbd5e1;
                 border-radius: 8px;
-                padding: 12px 8px;
+                padding: ${preset.padding};
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -173,27 +222,27 @@ export function BulkQrPrintModal({ items, onClose, onToast }: BulkQrPrintModalPr
                 page-break-inside: avoid;
               }
               img {
-                width: 132px;
-                height: 132px;
+                width: ${preset.qrPx}px;
+                height: ${preset.qrPx}px;
                 display: block;
               }
               .serial {
-                font-size: 12px;
+                font-size: ${preset.serialSize};
                 font-weight: 700;
-                margin-top: 6px;
+                margin-top: 5px;
                 color: #0f172a;
                 font-family: 'Source Code Pro', monospace;
                 word-break: break-all;
               }
               .item {
-                font-size: 11px;
+                font-size: ${preset.itemSize};
                 color: #334155;
                 margin-top: 2px;
               }
               .loc {
-                font-size: 10px;
+                font-size: ${preset.locSize};
                 color: #64748b;
-                margin-top: 2px;
+                margin-top: 1px;
               }
             </style>
           </head>
@@ -226,7 +275,7 @@ export function BulkQrPrintModal({ items, onClose, onToast }: BulkQrPrintModalPr
       <div className="modal-header">
         <h1 id={titleId} className="modal-title">
           <IconPrinter size={18} />
-          <span>พิมพ์ป้าย QR รวม (A4 — 3 คอลัมน์)</span>
+          <span>พิมพ์ป้าย QR รวม (A4 — {LABEL_PRESETS[labelSize].cols} คอลัมน์)</span>
         </h1>
         <button
           type="button"
@@ -311,6 +360,21 @@ export function BulkQrPrintModal({ items, onClose, onToast }: BulkQrPrintModalPr
         <span className="bulk-print-summary font-mono">
           เลือก {selectedItems.length} รายการ · ~{estimatedLabels} ป้าย
         </span>
+      </div>
+
+      <div className="label-size-group" role="group" aria-label="ขนาดสติกเกอร์ QR">
+        <span className="label-size-caption">ขนาดป้าย:</span>
+        {(Object.keys(LABEL_PRESETS) as LabelSizePreset[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={`filter-chip ${labelSize === key ? 'active' : ''}`}
+            disabled={printing}
+            onClick={() => setLabelSize(key)}
+          >
+            {LABEL_PRESETS[key].label}
+          </button>
+        ))}
       </div>
 
       <div className="bulk-print-list">

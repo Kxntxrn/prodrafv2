@@ -1,6 +1,13 @@
-import { IconAlertTriangle, IconCheckCircle, IconClock, IconPackage } from '../../components/Icons';
+import {
+  IconAlertTriangle,
+  IconCheckCircle,
+  IconClock,
+  IconCopy,
+  IconPackage,
+} from '../../components/Icons';
 import type { AuditLog, Borrowing, Item, Unit } from '../../lib/db';
 import {
+  buildOverdueReminderText,
   getEffectiveBorrowStatus,
   getOverdueDays,
   getStatusClass,
@@ -20,6 +27,7 @@ interface AdminOverviewTabProps {
   ) => void;
   onRestoreMaintenanceUnit: (unit: Unit & { itemName: string }) => void;
   onSwitchTab: (tab: 'overview' | 'requests' | 'inventory' | 'logs') => void;
+  onToast?: (message: string, type: 'success' | 'error' | 'warning') => void;
 }
 
 export function AdminOverviewTab({
@@ -31,7 +39,17 @@ export function AdminOverviewTab({
   onUpdateBorrowStatus,
   onRestoreMaintenanceUnit,
   onSwitchTab,
+  onToast,
 }: AdminOverviewTabProps) {
+  const handleCopyReminder = async (borrow: Borrowing, days: number) => {
+    const text = buildOverdueReminderText(borrow, days);
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast?.('คัดลอกข้อความทวงคืนแล้ว นำไปวางส่งใน LINE ได้ทันที', 'success');
+    } catch {
+      onToast?.('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาตรวจสอบสิทธิ์ Clipboard', 'warning');
+    }
+  };
   const overdueBorrowings = allBorrowings.filter((b) => getOverdueDays(b) > 0);
   const overdueCount = overdueBorrowings.length;
   const activeBorrowCount = allBorrowings.filter(
@@ -335,11 +353,27 @@ export function AdminOverviewTab({
                           {borrower?.department ? ` · ${borrower.department}` : ''}
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
                         <span className={getStatusClass(eff)}>
                           <span className="status-dot" aria-hidden="true" />
                           {getStatusText(eff, days)}
                         </span>
+                        <button
+                          type="button"
+                          className="btn-sm btn-edit"
+                          title="คัดลอกข้อความทวงคืน"
+                          onClick={() => void handleCopyReminder(borrow, days)}
+                        >
+                          <IconCopy size={13} />
+                          <span>ทวงคืน</span>
+                        </button>
                         <button
                           type="button"
                           className="btn-sm btn-approve"

@@ -35,6 +35,15 @@ export default defineConfig([
     },
   },
   {
+    files: ['frontend/public/sw.js'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'script',
+      globals: globals.serviceworker,
+    },
+  },
+  {
     files: ['frontend/**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,

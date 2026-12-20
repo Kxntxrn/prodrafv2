@@ -18,27 +18,27 @@
 ### 1. ระบบ QR Code รายชิ้น, ตะกร้ายืม & ยืม-คืนอัตโนมัติ
 
 - **สร้าง QR Code รายชิ้นอัตโนมัติ** — เมื่อแอดมินเพิ่มอุปกรณ์ใหม่ (เช่น จำนวน 5 ชิ้น) ระบบสร้างเอกสาร `units` พร้อม QR Code ประจำแต่ละชิ้นด้วย `writeBatch` ทันที (สูงสุด 100 ชิ้นต่อครั้ง) และมีปุ่มสร้างอัตโนมัติย้อนหลังสำหรับสินค้าเดิม
-- **พิมพ์ป้าย QR ทั้งเดี่ยว, รายสินค้า และพิมพ์รวมหลายสินค้า (Bulk Print A4)** — เลือกพิมพ์ป้าย QR เฉพาะชิ้น (`QRCodeCard.tsx`), รวมทุกชิ้นของสินค้าเดียวเป็นตาราง 3 คอลัมน์บนกระดาษ A4 (`UnitsModal.tsx`) หรือ **พิมพ์ป้าย QR รวมข้ามหลายสินค้า** กรองตามหมวดหมู่และสถานที่ได้ในคลิกเดียว (`BulkQrPrintModal.tsx`)
+- **พิมพ์ป้าย QR ทั้งเดี่ยว, รายสินค้า และพิมพ์รวมหลายขนาด (Bulk Print A4)** — เลือกพิมพ์ป้าย QR เฉพาะชิ้น (`QRCodeCard.tsx`), รวมทุกชิ้นของสินค้าเดียวเป็นตาราง 3 คอลัมน์บนกระดาษ A4 (`UnitsModal.tsx`) หรือ **พิมพ์ป้าย QR รวมข้ามหลายสินค้า** กรองตามหมวดหมู่/สถานที่ และเลือกขนาดป้ายได้ 3 แบบ (**ใหญ่ 3 คอลัมน์ / กลาง 4 คอลัมน์ / จิ๋ว 5 คอลัมน์**) (`BulkQrPrintModal.tsx`)
 - **QR แบบ Deep-Link เข้าหน้ายืมตรงๆ** — รหัส QR เก็บ URL `https://qrcodeborrowdiwa.web.app/#/items/<itemId>?unit=<unitId>` สแกนได้ทั้งจากกล้องมือถือปกติและ **ปุ่มสแกน QR ในแอป** บนแถบเมนูด้านบน (**Top-Nav**) ของเดสก์ท็อป และ **Floating Bottom Dock** บนมือถือ หากยังไม่ล็อกอินระบบจะจำลิงก์ปลายทางและพากลับมาหน้าอุปกรณ์ชิ้นนั้นทันทีหลังเข้าสู่ระบบ
 - **ตะกร้ายืมหลายรายการในใบเดียว (Borrow Cart) & สแกนใส่ตะกร้าต่อเนื่อง** — เพิ่มอุปกรณ์เข้าตะกร้าได้ทันทีจากปุ่ม `ใส่ตะกร้า` บนการ์ดอุปกรณ์ หน้ารายละเอียด หรือโหมด **`สแกนใส่ตะกร้า`** ต่อเนื่องในตัวสแกน QR (พร้อมการสั่นแจ้งเตือน Haptic Feedback) แสดงแถบตะกร้าลอยด้านล่าง, ปุ่มเลือกวันคืนด่วน (`วันนี้` / `พรุ่งนี้` / `+3 วัน` / `+7 วัน`) และเหตุผลยืมด่วน โดยตอนกดยืนยันจะกรอกฟอร์มเดียวแล้วส่งเป็น Transaction แยกต่อชิ้นเพื่อให้ยังคงคืนแยกชิ้นได้และสอดคล้องกับ `firestore.rules`
-- **ยืม-คืนอัตโนมัติ & เลื่อนวันคืน (Self-Service)** — ยืมและคืนอุปกรณ์ได้ทันทีผ่าน Firestore Transaction (หัก/คืนสต็อก, ล็อกเจ้าของ `borrowedByUid`, เปลี่ยนสถานะ unit, สร้างใบยืม และบันทึก Audit Log แบบ non-blocking) พร้อมฟังก์ชัน **เลื่อนวันคืน** ด้วยตนเอง (สูงสุด 90 วัน)
+- **ยืม-คืนอัตโนมัติ, คืนหลายรายการ & เลื่อนวันคืน (Self-Service)** — ยืมและคืนอุปกรณ์ได้ทันทีผ่าน Firestore Transaction (หัก/คืนสต็อก, ล็อกเจ้าของ `borrowedByUid`, เปลี่ยนสถานะ unit, สร้างใบยืม และบันทึก Audit Log แบบ non-blocking) รองรับ **เลือกคืนหลายรายการพร้อมกัน (Batch Return)**, ปุ่ม **`ยืมซ้ำ`** ในประวัติ และ **เลื่อนวันคืน** ด้วยตนเอง (สูงสุด 90 วัน)
 - **ตรวจสภาพก่อนคืน (Return Condition Check)** — ตอนกดคืนสามารถเลือก **สภาพปกติ** หรือ **ชำรุด / ต้องซ่อม** พร้อมระบุอาการ หากแจ้งชำรุดระบบจะเปลี่ยนสถานะชิ้นนั้นเป็น `maintenance` อัตโนมัติและไม่คืนยอดกลับเข้าสต็อกพร้อมยืม
 
 ### 2. ประสบการณ์ผู้ใช้ (UX & PWA)
 
-- **ดีไซน์ iOS 26/27 Liquid Glass (Apple Sky Blue)** — พื้นหลังไล่แสงฟ้าละมุนคู่กับการ์ดกระจกโปร่งแสง (`backdrop-filter`), **Option B Top-Nav** บนเดสก์ท็อป (`max-width: 1280px`, ไม่มี Sidebar ด้านซ้าย), **Mobile B2 กริด 2 คอลัมน์** พร้อม **Floating Liquid Glass Bottom Dock** (สมมาตร 3 ช่องสำหรับผู้ใช้ทั่วไป / 4 ช่องสำหรับแอดมิน), **Profile Popover Menu** (คลิกรูปโปรไฟล์ครั้งเดียวเพื่อแก้ไขโปรไฟล์หรือออกจากระบบ) และชุดไอคอน SVG เฉพาะตัว (`Icons.tsx`, ไม่ใช้อีโมจิ)
-- **รองรับคลังสินค้าขนาดใหญ่ (200–300+ รายการ)** — แถบสรุป 3 ช่องประหยัดพื้นที่, ค้นหาได้ทั้งชื่อ/รายละเอียด/สถานที่ (รองรับคีย์ลัด `⌘K` / `Ctrl+K`), **กรองตามห้อง/สถานที่ (`location`)**, **จัดเรียง** (`ล่าสุด` / `พร้อมยืมมาก→น้อย` / `ใกล้หมด` / `ชื่อ ก–ฮ`), ปุ่มกรอง **พร้อมยืมเท่านั้น**, ชิปหมวดหมู่ภาษาไทย, สลับมุมมอง Grid/List, ปุ่ม **ล้างตัวกรองทั้งหมด** และแบ่งโหลดทีละ 24 รายการ
-- **หน้ารายการยืมของฉัน (My Borrowings)** — แยกแท็บ **`กำลังยืมอยู่`** / **`ประวัติที่คืนแล้ว`** พร้อมป้ายนับถอยหลังวันคืนแบบเรียลไทม์ตามเวลาท้องถิ่น (`เกินกำหนด` / `ครบกำหนดวันนี้` / `เหลือ X วัน`), ปุ่มเลื่อนวันคืน/คืนอุปกรณ์ และปุ่มทางลัดไปเลือกดูอุปกรณ์เมื่อไม่มีรายการ
+- **ดีไซน์ iOS 26/27 Liquid Glass (Apple Sky Blue + Dark Mode)** — รองรับทั้งโหมดสว่างและ **Midnight Liquid Glass Dark Mode** (สลับได้ **สว่าง / มืด / ระบบ** ใน Profile Popover Menu พร้อมกัน FOUC และคงพื้นหลัง QR เป็นสีขาวเพื่อให้สแกนติดเสมอ), **Option B Top-Nav** บนเดสก์ท็อป (`max-width: 1280px`), **Mobile B2 กริด 2 คอลัมน์** พร้อม **Floating Liquid Glass Bottom Dock** และชุดไอคอน SVG เฉพาะตัว (`Icons.tsx`, ไม่ใช้อีโมจิ)
+- **รองรับคลังสินค้าขนาดใหญ่ (200–300+ รายการ)** — แถบสรุป 3 ช่องประหยัดพื้นที่, ค้นหาได้ทั้งชื่อ/รายละเอียด/สถานที่ (รองรับคีย์ลัด `⌘K` / `Ctrl+K`), **ปักหมุดรายการโปรด (Favorites)** ขึ้นบนสุดอัตโนมัติ (เก็บใน `localStorage`), **กรองตามห้อง/สถานที่ (`location`)**, **จัดเรียง** (`ล่าสุด` / `พร้อมยืมมาก→น้อย` / `ใกล้หมด` / `ชื่อ ก–ฮ`), ปุ่มกรอง **พร้อมยืมเท่านั้น**, ชิปหมวดหมู่ภาษาไทย, สลับมุมมอง Grid/List, ปุ่ม **ล้างตัวกรองทั้งหมด** และแบ่งโหลดทีละ 24 รายการ
+- **หน้ารายการยืมของฉัน (My Borrowings)** — แยกแท็บ **`กำลังยืมอยู่`** / **`ประวัติที่คืนแล้ว`** พร้อมป้ายนับถอยหลังวันคืนแบบเรียลไทม์ (`เกินกำหนด` / `ครบกำหนดวันนี้` / `เหลือ X วัน`), **เลือกคืนหลายรายการพร้อมกัน (Batch Return)**, ปุ่ม **`ยืมซ้ำ`** สำหรับรายการที่คืนแล้ว, ปุ่มเลื่อนวันคืน/คืนอุปกรณ์ และปุ่มทางลัดไปเลือกดูอุปกรณ์เมื่อไม่มีรายการ
 - **รูปภาพอุปกรณ์ (Item Photo)** — อัปโหลดรูปจากมือถือ/คอม (ย่อขนาดอัตโนมัติไม่เกิน 480px JPEG ≤ 145KB ไม่ต้องเสียค่า Storage) หรือวางลิงก์ `https://`
 - **โปรไฟล์ผู้ใช้** — แก้ไขชื่อที่แสดง เบอร์โทรศัพท์ และแผนก/สาขา ผ่าน Profile Popover เพื่อให้แอดมินติดต่อติดตามของได้ทันที
 - **กระดิ่งแจ้งเตือน (Notification Bell) & Action Status Popup** — แจ้งเตือนรายการที่ใกล้ครบกำหนดคืนภายใน 24 ชม. หรือเกินกำหนดคืนของตัวเอง พร้อม Popup วงกลมหมุน/ติ๊กถูก และแบนเนอร์ Toast ด้านบนสไตล์ iOS บนมือถือ (ไม่บังแถบตะกร้าลอยด้านล่าง)
-- **ความเสถียร & การเข้าถึง** — ใช้ Native `<dialog>` (`ModalDialog.tsx`, `ConfirmModal.tsx`) แทน `window.confirm/prompt`, มี `ErrorBoundary`, แถบแจ้งเตือนสถานะออฟไลน์ (**Offline Banner**) และรองรับการติดตั้งเป็น **PWA** พร้อมไอคอน `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon.svg` (Apple Sky Blue Liquid Glass) และ `manifest.json`
+- **ความเสถียร, Offline & PWA เต็มรูปแบบ** — ใช้ Native `<dialog>` (`ModalDialog.tsx`, `ConfirmModal.tsx`) แทน `window.confirm/prompt`, มี `ErrorBoundary`, **Offline Banner**, และ **Service Worker** (`frontend/public/sw.js` แคช App Shell และไฟล์ Static อัตโนมัติ) พร้อมไอคอน `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon.svg` และ `manifest.json`
 
 ### 3. แดชบอร์ดผู้ดูแลระบบ (Admin Console)
 
-- **แท็บภาพรวม (Overview Dashboard)** — การ์ด KPI 4 ใบ (อุปกรณ์ทั้งหมด / กำลังยืม / เกินกำหนดคืน / คืนแล้ว), **กราฟแท่ง SVG ย้อนหลัง 7 วัน**, **กราฟโดนัทสัดส่วนสต็อก**, **รายการอุปกรณ์ซ่อมบำรุง (`maintenance`)** พร้อมปุ่ม **`ซ่อมเสร็จ / คืนสต็อก`** ในคลิกเดียว, รายการเกินกำหนดที่ต้องติดตามพร้อมเบอร์โทร/แผนกและปุ่มรับคืน, Top 5 อุปกรณ์ที่ถูกยืมบ่อยสุด และกิจกรรมล่าสุด 5 รายการ
-- **แท็บรายการยืม-คืน (Requests)** — คำนวณและแสดงป้ายแดง **`เกินกำหนด X วัน`** อัตโนมัติ, กรองสถานะ (`ทั้งหมด / กำลังยืม / เกินกำหนด / คืนแล้ว`) และปุ่ม **Export CSV** (รองรับภาษาไทยใน Excel ด้วย UTF-8 BOM และป้องกัน CSV formula injection)
-- **แท็บจัดการคลังอุปกรณ์ (Inventory)** — เพิ่ม/แก้ไข/ลบอุปกรณ์ (ลบ `units` ย่อยทั้งหมดพร้อมกันด้วย `writeBatch`), **นำเข้าข้อมูลจากไฟล์ CSV (Import CSV)** พร้อมไฟล์ตัวอย่างให้ดาวน์โหลด (สูงสุด 100 แถวต่อครั้งและสร้าง QR units อัตโนมัติ), จัดการ Units & พิมพ์ QR, **พิมพ์ป้าย QR รวม (Bulk Print A4)** และสแกน QR ผูกใบยืม
+- **แท็บภาพรวม (Overview Dashboard)** — การ์ด KPI 4 ใบ, กราฟแท่ง SVG ย้อนหลัง 7 วัน, กราฟโดนัทสัดส่วนสต็อก, แผงอุปกรณ์ซ่อมบำรุง (`ซ่อมเสร็จ / คืนสต็อก`), รายการเกินกำหนดพร้อมปุ่ม **`ทวงคืน`** (คัดลอกข้อความ LINE) และรับคืน, Top 5 อุปกรณ์ที่ถูกยืมบ่อยสุด และกิจกรรมล่าสุด 5 รายการ
+- **แท็บรายการยืม-คืน (Requests)** — ป้ายแดง **`เกินกำหนด X วัน`**, **ช่องค้นหา + กรองช่วงวันที่**, กรองสถานะ, ปุ่ม **`คัดลอกทวงของ`** (ข้อความภาษาไทยพร้อมส่ง LINE) และปุ่ม **Export CSV** (UTF-8 BOM + ป้องกัน CSV formula injection)
+- **แท็บจัดการคลังอุปกรณ์ (Inventory)** — เพิ่ม/แก้ไข/ลบอุปกรณ์, **โหมดตรวจนับสต็อกด้วย QR Code (`StockAuditModal.tsx`)** เทียบของจริงกับระบบพร้อม Export รายงาน CSV, **โหมดแอดมินสแกนรับคืนต่อเนื่อง**, **Import CSV** (สูงสุด 100 แถว/ครั้ง), **Export CSV คลังอุปกรณ์ทั้งหมด** และ **พิมพ์ป้าย QR รวมหลายขนาด (`BulkQrPrintModal.tsx`)**
 - **แท็บบันทึกประวัติ (Audit Logs)** — แสดงประวัติกิจกรรมล่าสุด 100 รายการเรียงตามเวลาพร้อมช่องค้นหาแบบเรียลไทม์
 
 ---
@@ -120,9 +120,9 @@ prodrafv2/
 │   │   ├── apple-touch-icon.png     # ไอคอนหน้าจอโฮมสำหรับ iOS
 │   │   └── manifest.json            # PWA Web App Manifest
 │   ├── src/
-│   │   ├── components/              # Navbar, ItemModal, UnitsModal, BulkQrPrintModal, CartModal,
-│   │   │                            # ProfileModal, ReturnConditionModal, ConfirmModal, ModalDialog,
-│   │   │                            # QRCodeCard, QRScanner, ErrorBoundary, Icons
+│   │   ├── components/              # Navbar (+ Theme Switcher), ItemModal, UnitsModal, BulkQrPrintModal,
+│   │   │                            # StockAuditModal, CartModal, ProfileModal, ReturnConditionModal,
+│   │   │                            # ConfirmModal, ModalDialog, QRCodeCard, QRScanner, ErrorBoundary, Icons
 │   │   ├── config/firebase.ts       # ตั้งค่า Firebase Auth, Firestore และ optional App Check
 │   │   ├── lib/
 │   │   │   ├── db.ts                # Barrel export รวมฟังก์ชัน Firestore ทั้งหมด
@@ -140,7 +140,8 @@ prodrafv2/
 │   │   │   ├── MyBorrowingsPage.tsx
 │   │   │   ├── AdminPage.tsx
 │   │   │   └── admin/               # AdminOverviewTab, AdminRequestsTab, AdminInventoryTab, AdminLogsTab
-│   │   ├── utils/                   # router.ts, format.ts, cart.ts, borrowPresets.ts + unit tests (*.test.ts)
+│   │   ├── utils/                   # router.ts, format.ts, cart.ts, favorites.ts, audit.ts, theme.ts,
+│   │   │                            # borrowPresets.ts + unit tests (*.test.ts)
 │   │   ├── App.tsx                  # State หลัก, Borrow Cart, Action Status Popup, Notifications, Route Guard
 │   │   ├── App.css                  # สไตล์เลย์เอาต์ Top-Nav, Liquid Glass Cards และคอมโพเนนต์
 │   │   └── index.css                # Design Tokens (iOS 26/27 Liquid Glass — Apple Sky Blue)
@@ -197,7 +198,7 @@ docker compose up --build
 | คำสั่ง                            | การทำงาน                                                                                               |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `npm run dev`                     | เปิด Vite dev server (`http://localhost:5173`)                                                         |
-| `npm test`                        | รัน **Vitest Unit Tests** (21 tests: `router`, `qr`, `format`, `cart`)                                 |
+| `npm test`                        | รัน **Vitest Unit Tests** (`router`, `qr`, `format`, `cart`, `favorites`, `audit`, `theme`)            |
 | `npm run test:node`               | รัน **Node & Rules Invariant Tests** (`functions/validation.test.js`, `tests/firestore-rules.test.js`) |
 | `npm run lint`                    | ตรวจโค้ดด้วย ESLint ทั้งโปรเจกต์ (root, frontend, backend, functions)                                  |
 | `npm run lint:fix`                | แก้ปัญหา ESLint อัตโนมัติ                                                                              |

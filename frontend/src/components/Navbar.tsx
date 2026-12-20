@@ -7,16 +7,20 @@ import {
 } from 'react';
 import type { AppUser } from '../lib/db';
 import type { AppRoute } from '../utils/router';
+import type { ThemePreference } from '../utils/theme';
 import {
   IconBell,
   IconChevronDown,
   IconHistory,
   IconLogOut,
+  IconMonitor,
+  IconMoon,
   IconPackage,
   IconQr,
   IconScan,
   IconShield,
   IconShoppingCart,
+  IconSun,
   IconUser,
   IconX,
 } from './Icons';
@@ -35,6 +39,8 @@ interface NavbarProps {
   currentPage: AppRoute['page'];
   notifications: AppNotification[];
   cartCount: number;
+  themePref: ThemePreference;
+  onChangeTheme: (pref: ThemePreference) => void;
   onNavigate: (route: AppRoute) => void;
   onOpenScanner: () => void;
   onOpenCart: () => void;
@@ -83,6 +89,8 @@ export function Navbar({
   currentPage,
   notifications,
   cartCount,
+  themePref,
+  onChangeTheme,
   onNavigate,
   onOpenScanner,
   onOpenCart,
@@ -475,6 +483,39 @@ export function Navbar({
                 <IconUser size={15} />
                 <span>แก้ไขโปรไฟล์</span>
               </button>
+              <hr aria-hidden="true" className="menu-separator" />
+              <div className="theme-switcher-block">
+                <div className="theme-switcher-label">โหมดการแสดงผล</div>
+                <div className="theme-switcher" role="group" aria-label="สลับโหมดสีหน้าจอ">
+                  <button
+                    type="button"
+                    className={`theme-switcher-btn ${themePref === 'light' ? 'active' : ''}`}
+                    aria-pressed={themePref === 'light'}
+                    onClick={() => onChangeTheme('light')}
+                  >
+                    <IconSun size={13} />
+                    <span>สว่าง</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`theme-switcher-btn ${themePref === 'dark' ? 'active' : ''}`}
+                    aria-pressed={themePref === 'dark'}
+                    onClick={() => onChangeTheme('dark')}
+                  >
+                    <IconMoon size={13} />
+                    <span>มืด</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`theme-switcher-btn ${themePref === 'system' ? 'active' : ''}`}
+                    aria-pressed={themePref === 'system'}
+                    onClick={() => onChangeTheme('system')}
+                  >
+                    <IconMonitor size={13} />
+                    <span>ระบบ</span>
+                  </button>
+                </div>
+              </div>
               <hr aria-hidden="true" className="menu-separator" />
               <button
                 type="button"

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { ConfirmModal } from '../../components/ConfirmModal';
-import { IconDownload } from '../../components/Icons';
+import { IconCopy, IconDownload, IconSearch } from '../../components/Icons';
 import type { Borrowing } from '../../lib/db';
 import {
+  buildOverdueReminderText,
   downloadCsv,
+  filterBorrowingsBySearchAndDate,
   formatDate,
   getEffectiveBorrowStatus,
   getOverdueDays,
@@ -29,6 +31,9 @@ export function AdminRequestsTab({
   const [borrowFilter, setBorrowFilter] = useState<'all' | 'borrowed' | 'overdue' | 'returned'>(
     'all',
   );
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [rejectingBorrowId, setRejectingBorrowId] = useState<string | null>(null);
 
   const overdueCount = allBorrowings.filter((b) => getOverdueDays(b) > 0).length;
@@ -36,13 +41,31 @@ export function AdminRequestsTab({
     (b) => b.status === 'borrowed' || b.status === 'overdue',
   ).length;
 
-  const filteredBorrowings = allBorrowings.filter((b) => {
+  const statusFiltered = allBorrowings.filter((b) => {
     const eff = getEffectiveBorrowStatus(b);
     if (borrowFilter === 'all') return true;
     if (borrowFilter === 'overdue') return eff === 'overdue';
     if (borrowFilter === 'borrowed') return b.status === 'borrowed' || b.status === 'overdue';
     return b.status === 'returned';
   });
+
+  const filteredBorrowings = filterBorrowingsBySearchAndDate(statusFiltered, {
+    search: searchTerm,
+    dateFrom,
+    dateTo,
+  });
+
+  const hasExtraFilter = Boolean(searchTerm.trim() || dateFrom || dateTo);
+
+  const handleCopyReminder = async (borrow: Borrowing) => {
+    const text = buildOverdueReminderText(borrow, getOverdueDays(borrow));
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast('คัดลอกข้อความทวงคืนแล้ว นำไปวางส่งใน LINE ได้ทันที', 'success');
+    } catch {
+      onToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาตรวจสอบสิทธิ์ Clipboard', 'warning');
+    }
+  };
 
   const handleExportCsv = () => {
     const rows = filteredBorrowings.map((b) => {
@@ -107,6 +130,59 @@ export function AdminRequestsTab({
           <button type="button" className="btn-sm btn-edit" onClick={handleExportCsv}>
             <IconDownload size={14} />
             <span>Export CSV</span>
+          </button>
+        )}
+      </div>
+
+      <div className="requests-filter-bar">
+        <div className="search-input-wrap" style={{ maxWidth: '320px' }}>
+          <span className="search-input-icon" aria-hidden="true">
+            <IconSearch size={15} />
+          </span>
+          <input
+            type="search"
+            className="search-input"
+            style={{ paddingRight: '14px' }}
+            placeholder="ค้นหาผู้ยืม อุปกรณ์ หรือ Serial..."
+            aria-label="ค้นหารายการยืม-คืน"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+
+        <label className="date-filter-field">
+          <span>ตั้งแต่</span>
+          <input
+            type="date"
+            className="form-input"
+            aria-label="วันที่เริ่มต้น"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+          />
+        </label>
+
+        <label className="date-filter-field">
+          <span>ถึง</span>
+          <input
+            type="date"
+            className="form-input"
+            aria-label="วันที่สิ้นสุด"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+          />
+        </label>
+
+        {hasExtraFilter && (
+          <button
+            type="button"
+            className="btn-sm btn-edit"
+            onClick={() => {
+              setSearchTerm('');
+              setDateFrom('');
+              setDateTo('');
+            }}
+          >
+            ล้างตัวกรอง
           </button>
         )}
       </div>
@@ -226,13 +302,24 @@ export function AdminRequestsTab({
                           </button>
                         )}
                         {(borrow.status === 'borrowed' || borrow.status === 'overdue') && (
-                          <button
-                            type="button"
-                            className="btn-sm btn-approve"
-                            onClick={() => onUpdateBorrowStatus(borrow._id, 'returned')}
-                          >
-                            รับคืนพัสดุ
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="btn-sm btn-edit"
+                              title="คัดลอกข้อความทวงคืนสำหรับ LINE"
+                              onClick={() => void handleCopyReminder(borrow)}
+                            >
+                              <IconCopy size={13} />
+                              <span>คัดลอกทวงของ</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-sm btn-approve"
+                              onClick={() => onUpdateBorrowStatus(borrow._id, 'returned')}
+                            >
+                              รับคืนพัสดุ
+                            </button>
+                          </>
                         )}
                         {(borrow.status === 'returned' || borrow.status === 'rejected') && (
                           <span style={{ color: 'var(--color-text-muted)', fontSize: '12px' }}>

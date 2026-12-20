@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildOverdueReminderText,
   compareUnitsBySerial,
   computeStockFromUnits,
   escapeCsvCell,
   escapeHtml,
+  filterBorrowingsBySearchAndDate,
   getCategoryLabel,
   getDueCountdown,
   getEffectiveBorrowStatus,
@@ -162,5 +164,52 @@ describe('formatters and escaping', () => {
     expect(parsed).toHaveLength(100);
     expect(parsed[0].name).toBe('item-0');
     expect(parsed[99].name).toBe('item-99');
+  });
+
+  it('builds a clean Thai LINE reminder text for overdue and active borrowings', () => {
+    const sample = {
+      userId: { displayName: 'สมชาย ใจดี', email: 'somchai@example.com' },
+      firebaseUid: 'u1',
+      items: [{ itemName: 'คีมย้ำสาย LAN', quantity: 2, serialNumber: 'LAN-001' }],
+      expectedReturnDate: '2026-11-28T10:00:00',
+    };
+    const overdueMsg = buildOverdueReminderText(sample, 3);
+    expect(overdueMsg).toContain('สมชาย ใจดี');
+    expect(overdueMsg).toContain('เกินกำหนด 3 วัน');
+    expect(overdueMsg).toContain('คีมย้ำสาย LAN [LAN-001]');
+    expect(overdueMsg).toContain('https://qrcodeborrowdiwa.web.app/#/my-borrowings');
+
+    const activeMsg = buildOverdueReminderText(sample, 0);
+    expect(activeMsg).not.toContain('เกินกำหนด');
+    expect(activeMsg).toContain('แจ้งเตือนกำหนดคืนอุปกรณ์');
+  });
+
+  it('filters borrowings by search text and inclusive local date range', () => {
+    const rows = [
+      {
+        userId: { displayName: 'สมชาย', email: 'a@test.com', department: 'IT' },
+        firebaseUid: 'u1',
+        items: [{ itemName: 'ไม้กวาด', serialNumber: 'BRM-001' }],
+        reason: 'ทำความสะอาดตึก6',
+        borrowDate: '2026-11-10T09:00:00',
+      },
+      {
+        userId: { displayName: 'มานี', email: 'b@test.com', phone: '0812345678' },
+        firebaseUid: 'u2',
+        items: [{ itemName: 'ไขควง', serialNumber: 'SCR-005' }],
+        reason: 'ซ่อมคอม',
+        borrowDate: '2026-11-25T14:00:00',
+      },
+    ];
+
+    expect(filterBorrowingsBySearchAndDate(rows, { search: 'brm-001' })).toHaveLength(1);
+    expect(filterBorrowingsBySearchAndDate(rows, { search: '081234' })).toHaveLength(1);
+    expect(filterBorrowingsBySearchAndDate(rows, { search: 'สมชาย' })).toHaveLength(1);
+    expect(
+      filterBorrowingsBySearchAndDate(rows, { dateFrom: '2026-11-20', dateTo: '2026-11-30' }),
+    ).toHaveLength(1);
+    expect(
+      filterBorrowingsBySearchAndDate(rows, { dateFrom: '2026-11-10', dateTo: '2026-11-25' }),
+    ).toHaveLength(2);
   });
 });

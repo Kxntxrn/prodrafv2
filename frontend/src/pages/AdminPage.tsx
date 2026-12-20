@@ -192,6 +192,39 @@ export function AdminPage({
     }
   };
 
+  const handleQuickScanReturn = useCallback(
+    async (result: QRScanResult): Promise<{ ok: boolean; message: string }> => {
+      try {
+        const unit = await getUnit(result.itemId, result.unitId);
+        if (!unit) {
+          return { ok: false, message: 'ไม่พบข้อมูล Unit นี้ในระบบ' };
+        }
+        if (unit.status !== 'borrowed') {
+          return {
+            ok: false,
+            message: `${unit.serial} ไม่ได้อยู่ในสถานะถูกยืม (${STATUS_LABEL[unit.status]})`,
+          };
+        }
+        const matches = getMatchingBorrowings(result.itemId, unit);
+        const msg = await processUnitScanAction({
+          itemId: result.itemId,
+          unitId: unit._id,
+          action: 'return',
+          borrowingId: matches[0]?._id || undefined,
+          actorEmail,
+        });
+        onRefresh();
+        return { ok: true, message: msg };
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'รับคืนอุปกรณ์ไม่สำเร็จ',
+        };
+      }
+    },
+    [actorEmail, getMatchingBorrowings, onRefresh],
+  );
+
   const scanMatchingBorrowings = scanResult
     ? getMatchingBorrowings(scanResult.raw.itemId, scanResult.unit)
     : [];
@@ -271,6 +304,7 @@ export function AdminPage({
           onUpdateBorrowStatus={onUpdateBorrowStatus}
           onRestoreMaintenanceUnit={handleRestoreMaintenanceUnit}
           onSwitchTab={setAdminTab}
+          onToast={onToast}
         />
       )}
 
@@ -310,7 +344,11 @@ export function AdminPage({
 
       {showQRScanner && (
         <Suspense fallback={null}>
-          <QRScanner onResult={handleScanResult} onClose={() => setShowQRScanner(false)} />
+          <QRScanner
+            onResult={handleScanResult}
+            onQuickReturn={handleQuickScanReturn}
+            onClose={() => setShowQRScanner(false)}
+          />
         </Suspense>
       )}
 

@@ -7,6 +7,23 @@
     <link rel="manifest" href="/manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#eef4fb" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('qrdiwa_theme_v1') || 'system';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#0b1220' : '#eef4fb');
+        } catch (e) {}
+      })();
+    </script>
     <meta name="description" content="QRdiwa — ระบบยืม-คืนพัสดุอุปกรณ์รายชิ้นด้วย QR Code" />
     <meta property="og:title" content="QRdiwa — ระบบยืม-คืนพัสดุอุปกรณ์" />
     <meta

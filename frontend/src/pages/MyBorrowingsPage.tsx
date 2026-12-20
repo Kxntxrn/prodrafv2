@@ -1,5 +1,13 @@
 import { useId, useState, type FormEvent } from 'react';
-import { IconClock, IconHistory, IconPackage, IconX } from '../components/Icons';
+import { ConfirmModal } from '../components/ConfirmModal';
+import {
+  IconCheckCircle,
+  IconClock,
+  IconHistory,
+  IconPackage,
+  IconRotateCcw,
+  IconX,
+} from '../components/Icons';
 import { ModalDialog } from '../components/ModalDialog';
 import type { Borrowing } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
@@ -23,6 +31,8 @@ interface MyBorrowingsPageProps {
     returnNote?: string,
   ) => Promise<void>;
   onExtend: (borrowingId: string, newExpectedReturnDate: string, reason?: string) => Promise<void>;
+  onBatchReturn?: (borrowingIds: string[]) => Promise<void>;
+  onBorrowAgain?: (borrow: Borrowing) => void;
   onBrowseInventory?: () => void;
 }
 
@@ -38,6 +48,8 @@ export function MyBorrowingsPage({
   loading,
   onReturn,
   onExtend,
+  onBatchReturn,
+  onBorrowAgain,
   onBrowseInventory,
 }: MyBorrowingsPageProps) {
   const extendTitleId = useId();
@@ -46,6 +58,9 @@ export function MyBorrowingsPage({
   const [extendingBorrow, setExtendingBorrow] = useState<Borrowing | null>(null);
   const [extendDate, setExtendDate] = useState('');
   const [extendReason, setExtendReason] = useState('');
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirmBatchReturn, setConfirmBatchReturn] = useState(false);
 
   const openExtendModal = (borrow: Borrowing) => {
     setExtendingBorrow(borrow);
@@ -69,8 +84,21 @@ export function MyBorrowingsPage({
       b.status === 'pending' ||
       b.status === 'approved',
   );
+  const returnableActiveIds = activeList
+    .filter((b) => b.status === 'borrowed' || b.status === 'overdue')
+    .map((b) => b._id);
+  const validSelectedIds = returnableActiveIds.filter((id) => selectedIds.has(id));
   const historyList = borrowings.filter((b) => b.status === 'returned' || b.status === 'rejected');
   const visibleList = activeTab === 'active' ? activeList : historyList;
+
+  const toggleSelectBorrow = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   return (
     <div>
@@ -83,27 +111,86 @@ export function MyBorrowingsPage({
         </div>
       </div>
 
-      <div className="borrowings-tabs" role="tablist" aria-label="ตัวกรองประวัติการยืม">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'active'}
-          className={`borrowings-tab ${activeTab === 'active' ? 'active' : ''}`}
-          onClick={() => setActiveTab('active')}
-        >
-          <span>กำลังยืมอยู่</span>
-          <span className="borrowings-tab-count font-mono">{activeList.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'history'}
-          className={`borrowings-tab ${activeTab === 'history' ? 'active' : ''}`}
-          onClick={() => setActiveTab('history')}
-        >
-          <span>ประวัติที่คืนแล้ว</span>
-          <span className="borrowings-tab-count font-mono">{historyList.length}</span>
-        </button>
+      <div className="borrowings-toolbar">
+        <div className="borrowings-tabs" role="tablist" aria-label="ตัวกรองประวัติการยืม">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'active'}
+            className={`borrowings-tab ${activeTab === 'active' ? 'active' : ''}`}
+            onClick={() => setActiveTab('active')}
+          >
+            <span>กำลังยืมอยู่</span>
+            <span className="borrowings-tab-count font-mono">{activeList.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'history'}
+            className={`borrowings-tab ${activeTab === 'history' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('history');
+              setBatchMode(false);
+            }}
+          >
+            <span>ประวัติที่คืนแล้ว</span>
+            <span className="borrowings-tab-count font-mono">{historyList.length}</span>
+          </button>
+        </div>
+
+        {activeTab === 'active' && onBatchReturn && returnableActiveIds.length > 1 && (
+          <div className="batch-return-bar">
+            {!batchMode ? (
+              <button
+                type="button"
+                className="btn-sm btn-edit"
+                onClick={() => {
+                  setBatchMode(true);
+                  setSelectedIds(new Set());
+                }}
+              >
+                <IconCheckCircle size={14} />
+                <span>เลือกคืนหลายรายการ</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn-sm btn-edit"
+                  onClick={() =>
+                    setSelectedIds(
+                      validSelectedIds.length === returnableActiveIds.length
+                        ? new Set()
+                        : new Set(returnableActiveIds),
+                    )
+                  }
+                >
+                  {validSelectedIds.length === returnableActiveIds.length
+                    ? 'ยกเลิกเลือกทั้งหมด'
+                    : `เลือกทั้งหมด (${returnableActiveIds.length})`}
+                </button>
+                <button
+                  type="button"
+                  className="btn-sm btn-approve"
+                  disabled={loading || validSelectedIds.length === 0}
+                  onClick={() => setConfirmBatchReturn(true)}
+                >
+                  คืนที่เลือก ({validSelectedIds.length})
+                </button>
+                <button
+                  type="button"
+                  className="btn-sm btn-reject"
+                  onClick={() => {
+                    setBatchMode(false);
+                    setSelectedIds(new Set());
+                  }}
+                >
+                  ยกเลิก
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {visibleList.length === 0 ? (
@@ -143,8 +230,21 @@ export function MyBorrowingsPage({
               isActiveBorrow && overdueDays === 0
                 ? getDueCountdown(borrow.expectedReturnDate)
                 : null;
+            const isSelected = batchMode && isActiveBorrow && selectedIds.has(borrow._id);
             return (
-              <div key={borrow._id} className="borrowing-card">
+              <div key={borrow._id} className={`borrowing-card ${isSelected ? 'is-selected' : ''}`}>
+                {batchMode && isActiveBorrow && (
+                  <label
+                    className="borrowing-checkbox-wrap"
+                    aria-label="เลือกรายการเพื่อคืนพร้อมกัน"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(borrow._id)}
+                      onChange={() => toggleSelectBorrow(borrow._id)}
+                    />
+                  </label>
+                )}
                 <div className="borrowing-info">
                   <div className="borrowing-items-title">
                     {borrow.items
@@ -202,7 +302,7 @@ export function MyBorrowingsPage({
                     <span className="status-dot" aria-hidden="true" />
                     {getStatusText(effectiveStatus, overdueDays)}
                   </span>
-                  {isActiveBorrow && (
+                  {isActiveBorrow && !batchMode && (
                     <>
                       <button
                         type="button"
@@ -222,11 +322,39 @@ export function MyBorrowingsPage({
                       </button>
                     </>
                   )}
+                  {!isActiveBorrow && borrow.status === 'returned' && onBorrowAgain && (
+                    <button
+                      type="button"
+                      className="btn-sm btn-edit"
+                      disabled={loading}
+                      onClick={() => onBorrowAgain(borrow)}
+                    >
+                      <IconRotateCcw size={13} />
+                      <span>ยืมซ้ำ</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {confirmBatchReturn && onBatchReturn && (
+        <ConfirmModal
+          title={`ยืนยันคืนพร้อมกัน ${validSelectedIds.length} รายการ`}
+          message="รายการที่เลือกทั้งหมดจะถูกบันทึกคืนในสภาพปกติ (หากมีชิ้นที่ชำรุด กรุณากดคืนแยกทีละรายการเพื่อแจ้งซ่อมบำรุง)"
+          confirmLabel="ยืนยันคืนทั้งหมด"
+          loading={loading}
+          onCancel={() => setConfirmBatchReturn(false)}
+          onConfirm={async () => {
+            const ids = [...validSelectedIds];
+            setConfirmBatchReturn(false);
+            setBatchMode(false);
+            setSelectedIds(new Set());
+            await onBatchReturn(ids);
+          }}
+        />
       )}
 
       {returningBorrow && (

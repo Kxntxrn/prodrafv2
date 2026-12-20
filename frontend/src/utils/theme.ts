@@ -1,0 +1,43 @@
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export const THEME_STORAGE_KEY = 'qrdiwa_theme_v1';
+
+export function loadThemePreference(): ThemePreference {
+  try {
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
+    return 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+export function saveThemePreference(pref: ThemePreference): void {
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, pref);
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+export function resolveTheme(pref: ThemePreference, systemPrefersDark: boolean): 'light' | 'dark' {
+  if (pref === 'light' || pref === 'dark') return pref;
+  return systemPrefersDark ? 'dark' : 'light';
+}
+
+export function applyThemeToDocument(pref: ThemePreference): 'light' | 'dark' {
+  const systemPrefersDark =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const resolved = resolveTheme(pref, systemPrefersDark);
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) {
+      meta.content = resolved === 'dark' ? '#0b1220' : '#eef4fb';
+    }
+  }
+  return resolved;
+}

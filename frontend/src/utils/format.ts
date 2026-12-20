@@ -251,3 +251,90 @@ export function computeStockFromUnits(units: Array<{ status: string }>): {
 export function compareUnitsBySerial(a: { serial: string }, b: { serial: string }): number {
   return a.serial.localeCompare(b.serial, 'th', { numeric: true, sensitivity: 'base' });
 }
+
+interface ReminderBorrowingInput {
+  userId: string | { displayName?: string; email?: string };
+  firebaseUid: string;
+  items: Array<{ itemName: string; quantity: number; serialNumber?: string }>;
+  expectedReturnDate?: string;
+}
+
+export function buildOverdueReminderText(
+  borrowing: ReminderBorrowingInput,
+  overdueDays: number,
+): string {
+  const borrowerName =
+    typeof borrowing.userId === 'object' && borrowing.userId.displayName
+      ? borrowing.userId.displayName
+      : borrowing.firebaseUid;
+  const itemLines = borrowing.items
+    .map(
+      (item) =>
+        `- ${item.itemName}${item.serialNumber ? ` [${item.serialNumber}]` : ''} จำนวน ${item.quantity} ชิ้น`,
+    )
+    .join('\n');
+  const dueText = borrowing.expectedReturnDate ? formatDate(borrowing.expectedReturnDate) : '-';
+  const header =
+    overdueDays > 0
+      ? `สวัสดีครับคุณ ${borrowerName} แจ้งเตือนคืนอุปกรณ์ (เกินกำหนด ${overdueDays} วัน)`
+      : `สวัสดีครับคุณ ${borrowerName} แจ้งเตือนกำหนดคืนอุปกรณ์`;
+  return [
+    header,
+    itemLines,
+    `กำหนดคืน: ${dueText}`,
+    'สามารถกดคืนอุปกรณ์หรือเลื่อนวันคืนได้ที่:',
+    'https://qrcodeborrowdiwa.web.app/#/my-borrowings',
+  ].join('\n');
+}
+
+interface FilterableBorrowing {
+  userId: string | { displayName?: string; email?: string; phone?: string; department?: string };
+  firebaseUid: string;
+  items: Array<{ itemName: string; serialNumber?: string }>;
+  reason?: string;
+  borrowDate?: string;
+  createdAt?: string;
+}
+
+function toLocalDateKey(iso?: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function filterBorrowingsBySearchAndDate<T extends FilterableBorrowing>(
+  list: T[],
+  options: { search?: string; dateFrom?: string; dateTo?: string },
+): T[] {
+  const term = (options.search ?? '').trim().toLowerCase();
+  const from = (options.dateFrom ?? '').trim();
+  const to = (options.dateTo ?? '').trim();
+
+  return list.filter((b) => {
+    if (from || to) {
+      const dateKey = toLocalDateKey(b.borrowDate || b.createdAt);
+      if (!dateKey) return false;
+      if (from && dateKey < from) return false;
+      if (to && dateKey > to) return false;
+    }
+
+    if (!term) return true;
+    const userObj = typeof b.userId === 'object' ? b.userId : null;
+    const haystack = [
+      userObj?.displayName ?? '',
+      userObj?.email ?? '',
+      userObj?.phone ?? '',
+      userObj?.department ?? '',
+      b.firebaseUid,
+      b.reason ?? '',
+      ...b.items.flatMap((i) => [i.itemName, i.serialNumber ?? '']),
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(term);
+  });
+}
