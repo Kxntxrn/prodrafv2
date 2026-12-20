@@ -32,6 +32,23 @@ export function getEffectiveBorrowStatus(
   return getOverdueDays(borrowing, now) > 0 ? 'overdue' : borrowing.status;
 }
 
+export function getDueCountdown(
+  expectedReturnDate?: string,
+  now = new Date(),
+): { label: string; tone: 'danger' | 'warning' | 'info' } | null {
+  if (!expectedReturnDate) return null;
+  const due = new Date(expectedReturnDate);
+  if (Number.isNaN(due.getTime())) return null;
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startDue = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+  const diffDays = Math.round((startDue.getTime() - startToday.getTime()) / MS_PER_DAY);
+  if (diffDays < 0) return { label: `เกินกำหนด ${Math.abs(diffDays)} วัน`, tone: 'danger' };
+  if (diffDays === 0) return { label: 'ครบกำหนดวันนี้', tone: 'warning' };
+  if (diffDays === 1) return { label: 'ครบกำหนดพรุ่งนี้', tone: 'warning' };
+  if (diffDays <= 3) return { label: `เหลืออีก ${diffDays} วัน`, tone: 'warning' };
+  return { label: `เหลืออีก ${diffDays} วัน`, tone: 'info' };
+}
+
 export function getCategoryLabel(category: string): string {
   switch (category) {
     case 'equipment':

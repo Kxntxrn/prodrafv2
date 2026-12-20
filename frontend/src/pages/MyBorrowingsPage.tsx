@@ -1,10 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
-import { IconClock, IconHistory, IconX } from '../components/Icons';
+import { IconClock, IconHistory, IconPackage, IconX } from '../components/Icons';
 import { ModalDialog } from '../components/ModalDialog';
 import type { Borrowing } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
+import { formatLocalDateInput } from '../utils/borrowPresets';
 import {
   formatDate,
+  getDueCountdown,
   getEffectiveBorrowStatus,
   getOverdueDays,
   getStatusClass,
@@ -21,6 +23,7 @@ interface MyBorrowingsPageProps {
     returnNote?: string,
   ) => Promise<void>;
   onExtend: (borrowingId: string, newExpectedReturnDate: string, reason?: string) => Promise<void>;
+  onBrowseInventory?: () => void;
 }
 
 function addDaysToIsoDate(baseIso: string, days: number): string {
@@ -35,8 +38,10 @@ export function MyBorrowingsPage({
   loading,
   onReturn,
   onExtend,
+  onBrowseInventory,
 }: MyBorrowingsPageProps) {
   const extendTitleId = useId();
+  const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
   const [returningBorrow, setReturningBorrow] = useState<Borrowing | null>(null);
   const [extendingBorrow, setExtendingBorrow] = useState<Borrowing | null>(null);
   const [extendDate, setExtendDate] = useState('');
@@ -56,7 +61,16 @@ export function MyBorrowingsPage({
     await onExtend(id, extendDate, extendReason);
   };
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = formatLocalDateInput(new Date());
+  const activeList = borrowings.filter(
+    (b) =>
+      b.status === 'borrowed' ||
+      b.status === 'overdue' ||
+      b.status === 'pending' ||
+      b.status === 'approved',
+  );
+  const historyList = borrowings.filter((b) => b.status === 'returned' || b.status === 'rejected');
+  const visibleList = activeTab === 'active' ? activeList : historyList;
 
   return (
     <div>
@@ -64,24 +78,71 @@ export function MyBorrowingsPage({
         <div>
           <h1 className="page-title">ประวัติการยืมสินค้าของฉัน</h1>
           <p className="page-subtitle">
-            แสดงรายการยืม กดเลื่อนวันคืน หรือคืนอุปกรณ์พร้อมแจ้งสภาพได้ทันที
+            แยกดูรายการที่กำลังยืมกับรายการที่คืนแล้ว กดเลื่อนวันคืนหรือคืนอุปกรณ์ได้ทันที
           </p>
         </div>
       </div>
 
-      {borrowings.length === 0 ? (
+      <div className="borrowings-tabs" role="tablist" aria-label="ตัวกรองประวัติการยืม">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'active'}
+          className={`borrowings-tab ${activeTab === 'active' ? 'active' : ''}`}
+          onClick={() => setActiveTab('active')}
+        >
+          <span>กำลังยืมอยู่</span>
+          <span className="borrowings-tab-count font-mono">{activeList.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'history'}
+          className={`borrowings-tab ${activeTab === 'history' ? 'active' : ''}`}
+          onClick={() => setActiveTab('history')}
+        >
+          <span>ประวัติที่คืนแล้ว</span>
+          <span className="borrowings-tab-count font-mono">{historyList.length}</span>
+        </button>
+      </div>
+
+      {visibleList.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon" aria-hidden="true">
             <IconHistory size={24} />
           </div>
-          <h3>ยังไม่มีประวัติการยืม</h3>
-          <p>รายการที่คุณยืมทั้งหมดจะบันทึกและแสดงสถานะที่นี่</p>
+          <h3>
+            {activeTab === 'active'
+              ? 'ไม่มีอุปกรณ์ค้างยืมในขณะนี้'
+              : 'ยังไม่มีประวัติการคืนอุปกรณ์'}
+          </h3>
+          <p>
+            {activeTab === 'active'
+              ? 'หากต้องการยืมอุปกรณ์ สามารถเลือกจากคลังหรือสแกน QR ได้ทันที'
+              : 'รายการที่คุณคืนเรียบร้อยแล้วจะถูกเก็บไว้เป็นประวัติที่นี่'}
+          </p>
+          {activeTab === 'active' && onBrowseInventory && (
+            <button
+              type="button"
+              className="form-submit-btn"
+              style={{ width: 'auto', marginTop: '16px', padding: '10px 22px' }}
+              onClick={onBrowseInventory}
+            >
+              <IconPackage size={16} />
+              <span>ไปเลือกดูอุปกรณ์</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="borrowings-list">
-          {borrowings.map((borrow) => {
+          {visibleList.map((borrow) => {
             const overdueDays = getOverdueDays(borrow);
             const effectiveStatus = getEffectiveBorrowStatus(borrow);
+            const isActiveBorrow = borrow.status === 'borrowed' || borrow.status === 'overdue';
+            const countdown =
+              isActiveBorrow && overdueDays === 0
+                ? getDueCountdown(borrow.expectedReturnDate)
+                : null;
             return (
               <div key={borrow._id} className="borrowing-card">
                 <div className="borrowing-info">
@@ -134,11 +195,14 @@ export function MyBorrowingsPage({
                 <div
                   style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
                 >
+                  {countdown && (
+                    <span className={`due-pill ${countdown.tone}`}>{countdown.label}</span>
+                  )}
                   <span className={getStatusClass(effectiveStatus)}>
                     <span className="status-dot" aria-hidden="true" />
                     {getStatusText(effectiveStatus, overdueDays)}
                   </span>
-                  {(borrow.status === 'borrowed' || borrow.status === 'overdue') && (
+                  {isActiveBorrow && (
                     <>
                       <button
                         type="button"

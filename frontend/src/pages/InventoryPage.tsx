@@ -9,6 +9,7 @@ import {
   IconPackage,
   IconPlus,
   IconSearch,
+  IconShoppingCart,
 } from '../components/Icons';
 import type { Item } from '../lib/db';
 import { getItemReservedInCart, type CartEntry } from '../utils/cart';
@@ -348,6 +349,16 @@ export function InventoryPage({
           </div>
           <h3>ไม่พบพัสดุที่ค้นหา</h3>
           <p>ลองเปลี่ยนคำค้นหาหรือยกเลิกตัวกรอง</p>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              className="btn-sm btn-approve"
+              style={{ marginTop: '14px', padding: '8px 18px' }}
+              onClick={resetFilters}
+            >
+              ล้างตัวกรองทั้งหมด
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -425,12 +436,20 @@ export function InventoryPage({
                         disabled={!canAddMore}
                         onClick={() => onAddToCart(item)}
                       >
+                        <IconShoppingCart size={13} />
                         {inCartQty > 0 ? (
-                          <span className="font-mono" style={{ fontSize: '11.5px' }}>
-                            {inCartQty}
-                          </span>
-                        ) : null}
-                        <IconPlus size={14} />
+                          <>
+                            <span className="font-mono" style={{ fontSize: '11.5px' }}>
+                              {inCartQty}
+                            </span>
+                            <IconPlus size={11} />
+                          </>
+                        ) : (
+                          <>
+                            <IconPlus size={11} />
+                            <span className="card-cart-label">ใส่ตะกร้า</span>
+                          </>
+                        )}
                       </button>
                     )}
                   </article>

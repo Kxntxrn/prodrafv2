@@ -91,6 +91,9 @@ export function QRScanner({
         try {
           const res = await onAddToCartRef.current(decoded);
           setScanFeedback(res);
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(res.ok ? 40 : [20, 40, 20]);
+          }
         } finally {
           cartBusyRef.current = false;
         }

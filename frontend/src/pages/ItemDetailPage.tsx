@@ -2,6 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { IconArrowLeft, IconMapPin, IconQr, IconShoppingCart } from '../components/Icons';
 import { listUnits, type Borrowing, type Item, type Unit } from '../lib/db';
 import { ReturnConditionModal } from '../components/ReturnConditionModal';
+import {
+  dateStringAfterDays,
+  QUICK_BORROW_REASONS,
+  RETURN_DATE_PRESETS,
+} from '../utils/borrowPresets';
 import { getCategoryLabel, parseSerialNumbers, sanitizeImageUrl } from '../utils/format';
 
 const UNIT_STATUS_LABEL: Record<Unit['status'], string> = {
@@ -33,12 +38,6 @@ interface ItemDetailPageProps {
   onWarning: (message: string) => void;
 }
 
-function defaultReturnDateString(): string {
-  const defaultDate = new Date();
-  defaultDate.setDate(defaultDate.getDate() + 7);
-  return defaultDate.toISOString().split('T')[0];
-}
-
 export function ItemDetailPage({
   item,
   selectedUnitId,
@@ -51,8 +50,9 @@ export function ItemDetailPage({
   onWarning,
 }: ItemDetailPageProps) {
   const [borrowQty, setBorrowQty] = useState(1);
-  const [expectedReturnDate, setExpectedReturnDate] = useState(defaultReturnDateString);
+  const [expectedReturnDate, setExpectedReturnDate] = useState(() => dateStringAfterDays(7));
   const [borrowReason, setBorrowReason] = useState('');
+  const todayStr = dateStringAfterDays(0);
   const [units, setUnits] = useState<Unit[]>([]);
   const [chosenUnitId, setChosenUnitId] = useState<string>(selectedUnitId ?? '');
   const [showReturnModal, setShowReturnModal] = useState(false);
@@ -317,9 +317,27 @@ export function ItemDetailPage({
 
             <div className="form-group">
               <label className="form-label">วันที่คาดว่าจะส่งคืน</label>
+              <div className="preset-chips" role="group" aria-label="เลือกวันคืนด่วน">
+                {RETURN_DATE_PRESETS.map((preset) => {
+                  const target = dateStringAfterDays(preset.days);
+                  const active = expectedReturnDate === target;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={`preset-chip ${active ? 'active' : ''}`}
+                      disabled={cannotBorrow}
+                      onClick={() => setExpectedReturnDate(target)}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
               <input
                 type="date"
                 className="form-input"
+                min={todayStr}
                 value={expectedReturnDate}
                 onChange={(e) => setExpectedReturnDate(e.target.value)}
                 disabled={cannotBorrow}
@@ -328,6 +346,22 @@ export function ItemDetailPage({
 
             <div className="form-group">
               <label className="form-label">เหตุผลความจำเป็นในการยืม</label>
+              <div className="preset-chips" role="group" aria-label="เลือกเหตุผลด่วน">
+                {QUICK_BORROW_REASONS.map((presetReason) => {
+                  const active = borrowReason.trim() === presetReason;
+                  return (
+                    <button
+                      key={presetReason}
+                      type="button"
+                      className={`preset-chip ${active ? 'active' : ''}`}
+                      disabled={cannotBorrow}
+                      onClick={() => setBorrowReason(presetReason)}
+                    >
+                      {presetReason}
+                    </button>
+                  );
+                })}
+              </div>
               <textarea
                 className="form-input"
                 rows={3}

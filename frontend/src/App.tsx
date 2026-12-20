@@ -795,6 +795,7 @@ function App() {
                 loading={loading}
                 onReturn={handleSelfReturn}
                 onExtend={handleExtendBorrow}
+                onBrowseInventory={() => goTo({ page: 'inventory' })}
               />
             </Suspense>
           )}

@@ -5,6 +5,7 @@ import {
   escapeCsvCell,
   escapeHtml,
   getCategoryLabel,
+  getDueCountdown,
   getEffectiveBorrowStatus,
   getOverdueDays,
   getStatusText,
@@ -44,6 +45,30 @@ describe('overdue helpers', () => {
         now,
       ),
     ).toBe('returned');
+  });
+
+  it('formats friendly due-date countdowns in local calendar days', () => {
+    expect(getDueCountdown('2026-11-28T00:00:00', now)).toEqual({
+      label: 'เกินกำหนด 2 วัน',
+      tone: 'danger',
+    });
+    expect(getDueCountdown('2026-11-30T00:00:00', now)).toEqual({
+      label: 'ครบกำหนดวันนี้',
+      tone: 'warning',
+    });
+    expect(getDueCountdown('2026-12-01T00:00:00', now)).toEqual({
+      label: 'ครบกำหนดพรุ่งนี้',
+      tone: 'warning',
+    });
+    expect(getDueCountdown('2026-12-03T00:00:00', now)).toEqual({
+      label: 'เหลืออีก 3 วัน',
+      tone: 'warning',
+    });
+    expect(getDueCountdown('2026-12-07T00:00:00', now)).toEqual({
+      label: 'เหลืออีก 7 วัน',
+      tone: 'info',
+    });
+    expect(getDueCountdown(undefined, now)).toBeNull();
   });
 });
 

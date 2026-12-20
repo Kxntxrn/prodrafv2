@@ -1,4 +1,9 @@
 import { useId, useState, type FormEvent } from 'react';
+import {
+  dateStringAfterDays,
+  QUICK_BORROW_REASONS,
+  RETURN_DATE_PRESETS,
+} from '../utils/borrowPresets';
 import { getCartTotalUnits, getItemReservedInCart, type CartEntry } from '../utils/cart';
 import { sanitizeImageUrl } from '../utils/format';
 import {
@@ -23,12 +28,6 @@ interface CartModalProps {
   onCheckout: (input: { expectedReturnDate: string; reason: string }) => Promise<void>;
 }
 
-function defaultReturnDateString(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 7);
-  return date.toISOString().split('T')[0];
-}
-
 export function CartModal({
   entries,
   loading,
@@ -39,12 +38,12 @@ export function CartModal({
   onCheckout,
 }: CartModalProps) {
   const titleId = useId();
-  const [expectedReturnDate, setExpectedReturnDate] = useState(defaultReturnDateString);
+  const [expectedReturnDate, setExpectedReturnDate] = useState(() => dateStringAfterDays(7));
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const totalUnits = getCartTotalUnits(entries);
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = dateStringAfterDays(0);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -183,6 +182,23 @@ export function CartModal({
               <label className="form-label" htmlFor="cart-return-date">
                 วันที่คาดว่าจะส่งคืน *
               </label>
+              <div className="preset-chips" role="group" aria-label="เลือกวันคืนด่วน">
+                {RETURN_DATE_PRESETS.map((preset) => {
+                  const target = dateStringAfterDays(preset.days);
+                  const active = expectedReturnDate === target;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={`preset-chip ${active ? 'active' : ''}`}
+                      disabled={loading}
+                      onClick={() => setExpectedReturnDate(target)}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
               <input
                 id="cart-return-date"
                 type="date"
@@ -199,6 +215,25 @@ export function CartModal({
               <label className="form-label" htmlFor="cart-borrow-reason">
                 เหตุผลการยืม (ใช้ร่วมกันทุกรายการ) *
               </label>
+              <div className="preset-chips" role="group" aria-label="เลือกเหตุผลด่วน">
+                {QUICK_BORROW_REASONS.map((presetReason) => {
+                  const active = reason.trim() === presetReason;
+                  return (
+                    <button
+                      key={presetReason}
+                      type="button"
+                      className={`preset-chip ${active ? 'active' : ''}`}
+                      disabled={loading}
+                      onClick={() => {
+                        setReason(presetReason);
+                        if (error) setError(null);
+                      }}
+                    >
+                      {presetReason}
+                    </button>
+                  );
+                })}
+              </div>
               <textarea
                 id="cart-borrow-reason"
                 className="form-input"
