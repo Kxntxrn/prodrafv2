@@ -21,6 +21,7 @@ import {
   IconShield,
   IconShoppingCart,
   IconSun,
+  IconType,
   IconUser,
   IconX,
 } from './Icons';
@@ -41,6 +42,8 @@ interface NavbarProps {
   cartCount: number;
   themePref: ThemePreference;
   onChangeTheme: (pref: ThemePreference) => void;
+  comfortMode: boolean;
+  onToggleComfortMode: () => void;
   onNavigate: (route: AppRoute) => void;
   onOpenScanner: () => void;
   onOpenCart: () => void;
@@ -91,6 +94,8 @@ export function Navbar({
   cartCount,
   themePref,
   onChangeTheme,
+  comfortMode,
+  onToggleComfortMode,
   onNavigate,
   onOpenScanner,
   onOpenCart,
@@ -515,6 +520,20 @@ export function Navbar({
                     <span>ระบบ</span>
                   </button>
                 </div>
+                <button
+                  type="button"
+                  className={`comfort-toggle-btn ${comfortMode ? 'active' : ''}`}
+                  aria-pressed={comfortMode}
+                  onClick={onToggleComfortMode}
+                >
+                  <span className="comfort-toggle-label">
+                    <IconType size={14} />
+                    <span>โหมดอ่านง่าย</span>
+                  </span>
+                  <span className={`ios-switch ${comfortMode ? 'on' : ''}`} aria-hidden="true">
+                    <span className="ios-switch-thumb" />
+                  </span>
+                </button>
               </div>
               <hr aria-hidden="true" className="menu-separator" />
               <button

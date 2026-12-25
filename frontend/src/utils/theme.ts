@@ -1,6 +1,29 @@
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'qrdiwa_theme_v1';
+export const COMFORT_STORAGE_KEY = 'qrdiwa_comfort_v1';
+
+export function loadComfortMode(): boolean {
+  try {
+    return window.localStorage.getItem(COMFORT_STORAGE_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export function saveComfortMode(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(COMFORT_STORAGE_KEY, enabled ? 'on' : 'off');
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+export function applyComfortModeToDocument(enabled: boolean): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.comfort = enabled ? 'on' : 'off';
+  }
+}
 
 export function loadThemePreference(): ThemePreference {
   try {

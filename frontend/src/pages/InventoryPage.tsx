@@ -413,6 +413,8 @@ export function InventoryPage({
               {visibleItems.map((item) => {
                 const safeImg = sanitizeImageUrl(item.imageUrl);
                 const available = item.availableQuantity > 0;
+                const isLowStock =
+                  available && item.availableQuantity <= 2 && item.totalQuantity > 2;
                 const inCartQty = getItemReservedInCart(cart, item._id);
                 const canAddMore = available && inCartQty < item.availableQuantity;
                 const isFav = favoriteSet.has(item._id);
@@ -476,7 +478,9 @@ export function InventoryPage({
                             {item.location || 'ไม่ระบุสถานที่'}
                           </span>
                         </span>
-                        <span className={`item-qty font-mono ${available ? '' : 'out'}`}>
+                        <span
+                          className={`item-qty font-mono ${!available ? 'out' : isLowStock ? 'low' : ''}`}
+                        >
                           {item.availableQuantity} / {item.totalQuantity} {item.unit}
                         </span>
                       </div>
@@ -520,6 +524,8 @@ export function InventoryPage({
               {visibleItems.map((item) => {
                 const safeImg = sanitizeImageUrl(item.imageUrl);
                 const available = item.availableQuantity > 0;
+                const isLowStock =
+                  available && item.availableQuantity <= 2 && item.totalQuantity > 2;
                 const inCartQty = getItemReservedInCart(cart, item._id);
                 const canAddMore = available && inCartQty < item.availableQuantity;
                 const isFav = favoriteSet.has(item._id);
@@ -567,7 +573,9 @@ export function InventoryPage({
                         </div>
                       </div>
                       <div className="item-list-meta">
-                        <span className={`item-qty font-mono ${available ? '' : 'out'}`}>
+                        <span
+                          className={`item-qty font-mono ${!available ? 'out' : isLowStock ? 'low' : ''}`}
+                        >
                           {item.availableQuantity} / {item.totalQuantity} {item.unit}
                         </span>
                         <span className={`status-badge ${available ? 'available' : 'unavailable'}`}>

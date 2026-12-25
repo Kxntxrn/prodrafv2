@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THEME_STORAGE_KEY, loadThemePreference, resolveTheme, saveThemePreference } from './theme';
+import {
+  COMFORT_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  loadComfortMode,
+  loadThemePreference,
+  resolveTheme,
+  saveComfortMode,
+  saveThemePreference,
+} from './theme';
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -41,5 +49,15 @@ describe('theme utils', () => {
     expect(loadThemePreference()).toBe('dark');
     window.localStorage.setItem(THEME_STORAGE_KEY, 'invalid');
     expect(loadThemePreference()).toBe('system');
+  });
+
+  it('loads and saves comfort mode preference safely', () => {
+    expect(loadComfortMode()).toBe(false);
+    saveComfortMode(true);
+    expect(loadComfortMode()).toBe(true);
+    saveComfortMode(false);
+    expect(loadComfortMode()).toBe(false);
+    window.localStorage.setItem(COMFORT_STORAGE_KEY, 'invalid');
+    expect(loadComfortMode()).toBe(false);
   });
 });

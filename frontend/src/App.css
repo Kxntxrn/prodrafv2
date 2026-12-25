@@ -74,7 +74,7 @@
   top: 0;
   z-index: 40;
   height: 62px;
-  background: rgba(255, 255, 255, 0.66);
+  background: rgba(255, 255, 255, 0.8);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-bottom: 1px solid rgba(255, 255, 255, 0.72);
@@ -1097,12 +1097,12 @@ dialog.modal-dialog[open]::backdrop {
   top: 122px;
   right: 24px;
   z-index: 2;
-  min-width: 30px;
-  height: 30px;
-  padding: 0 8px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(0, 102, 235, 0.18);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   color: var(--color-primary);
@@ -1264,6 +1264,11 @@ dialog.modal-dialog[open]::backdrop {
   color: var(--color-text-primary);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.item-qty.low {
+  color: var(--color-warning);
+  font-weight: 700;
 }
 
 .item-qty.out {
@@ -1890,8 +1895,12 @@ dialog.modal-dialog[open]::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+.admin-table tbody tr:nth-child(even) {
+  background: rgba(15, 39, 74, 0.025);
+}
+
 .admin-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.68);
 }
 
 .admin-table tr:last-child td {
@@ -2672,8 +2681,8 @@ dialog.modal-dialog[open]::backdrop {
   }
 
   .search-input {
-    height: 40px;
-    background: rgba(255, 255, 255, 0.72);
+    height: 44px;
+    background: rgba(255, 255, 255, 0.84);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-border);
@@ -2715,6 +2724,9 @@ dialog.modal-dialog[open]::backdrop {
 
   .inventory-toolbar .filter-chip {
     scroll-snap-align: start;
+    min-height: 36px;
+    padding: 7px 14px;
+    font-size: 13px;
   }
 
   /* Mobile B2: 2-Column Compact Liquid Glass Card Grid */
@@ -2869,7 +2881,7 @@ dialog.modal-dialog[open]::backdrop {
     bottom: calc(10px + env(safe-area-inset-bottom));
     z-index: 40;
     border-radius: 28px;
-    background: rgba(255, 255, 255, 0.74);
+    background: rgba(255, 255, 255, 0.88);
     backdrop-filter: var(--glass-blur-strong);
     -webkit-backdrop-filter: var(--glass-blur-strong);
     border: 1px solid rgba(255, 255, 255, 0.85);
@@ -3510,14 +3522,14 @@ dialog.modal-dialog[open]::backdrop {
 /* ===== Favorites Pin Button ===== */
 .card-fav-btn {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 24px;
+  left: 24px;
   z-index: 3;
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 39, 74, 0.12);
+  background: rgba(255, 255, 255, 0.9);
   color: var(--color-text-muted);
   display: inline-flex;
   align-items: center;
@@ -3810,10 +3822,10 @@ dialog.modal-dialog[open]::backdrop {
   }
 
   .card-fav-btn {
-    top: 7px;
-    left: 7px;
-    width: 26px;
-    height: 26px;
+    top: 14px;
+    left: 14px;
+    width: 28px;
+    height: 28px;
   }
 }
 
@@ -3999,11 +4011,11 @@ dialog.modal-dialog[open]::backdrop {
 }
 
 :root[data-theme='dark'] .mobile-bottom-nav {
-  background: rgba(11, 19, 36, 0.82);
-  border-color: rgba(148, 197, 255, 0.2);
+  background: rgba(11, 19, 36, 0.92);
+  border-color: rgba(148, 197, 255, 0.24);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 18px 40px -10px rgba(2, 6, 23, 0.88);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 40px -10px rgba(2, 6, 23, 0.9);
 }
 
 :root[data-theme='dark'] .admin-table th {
@@ -4015,8 +4027,12 @@ dialog.modal-dialog[open]::backdrop {
   border-bottom-color: rgba(148, 197, 255, 0.1);
 }
 
+:root[data-theme='dark'] .admin-table tbody tr:nth-child(even) {
+  background: rgba(148, 197, 255, 0.04);
+}
+
 :root[data-theme='dark'] .admin-table tbody tr:hover {
-  background: rgba(59, 156, 255, 0.08);
+  background: rgba(59, 156, 255, 0.11);
 }
 
 :root[data-theme='dark'] .google-btn {
@@ -4048,4 +4064,123 @@ dialog.modal-dialog[open]::backdrop {
   background: rgba(30, 46, 76, 0.82);
   border-color: rgba(148, 197, 255, 0.18);
   color: #cbd5e1;
+}
+
+/* ===== Comfort Mode Toggle Switch (Profile Popover) ===== */
+.comfort-toggle-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.comfort-toggle-btn:hover {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}
+
+.comfort-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ios-switch {
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  padding: 2px;
+  background: rgba(100, 116, 139, 0.38);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast);
+}
+
+.ios-switch.on {
+  background: var(--color-primary);
+}
+
+.ios-switch-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+  transition: transform var(--transition-fast);
+}
+
+.ios-switch.on .ios-switch-thumb {
+  transform: translateX(14px);
+}
+
+/* ===== Comfort Mode Typography & Tap Target Scaling ===== */
+:root[data-comfort='on'] .desktop-nav-link,
+:root[data-comfort='on'] .filter-chip,
+:root[data-comfort='on'] .preset-chip,
+:root[data-comfort='on'] .btn-sm {
+  font-size: 14px;
+  min-height: 38px;
+}
+
+:root[data-comfort='on'] .item-card-title {
+  font-size: 16.5px;
+}
+
+:root[data-comfort='on'] .item-card-category,
+:root[data-comfort='on'] .item-card-location,
+:root[data-comfort='on'] .item-qty,
+:root[data-comfort='on'] .status-badge {
+  font-size: 13.5px;
+}
+
+:root[data-comfort='on'] .form-input,
+:root[data-comfort='on'] .search-input {
+  font-size: 15.5px;
+  min-height: 44px;
+}
+
+:root[data-comfort='on'] .form-submit-btn {
+  min-height: 46px;
+  font-size: 15.5px;
+}
+
+:root[data-comfort='on'] .navbar,
+:root[data-comfort='on'] .mobile-bottom-nav,
+:root[data-comfort='on'] .item-card,
+:root[data-comfort='on'] .item-list-row,
+:root[data-comfort='on'] .inventory-toolbar,
+:root[data-comfort='on'] .borrowing-card,
+:root[data-comfort='on'] .overview-card,
+:root[data-comfort='on'] .overview-kpi,
+:root[data-comfort='on'] .stat-card,
+:root[data-comfort='on'] .table-container {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 768px) {
+  :root[data-comfort='on'] .item-card-title {
+    font-size: 14.5px;
+  }
+
+  :root[data-comfort='on'] .item-card-location,
+  :root[data-comfort='on'] .item-qty {
+    font-size: 12.5px;
+  }
 }

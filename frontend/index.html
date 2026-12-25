@@ -21,6 +21,9 @@
           document.documentElement.style.colorScheme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', dark ? '#0b1220' : '#eef4fb');
+          if (localStorage.getItem('qrdiwa_comfort_v1') === 'on') {
+            document.documentElement.dataset.comfort = 'on';
+          }
         } catch (e) {}
       })();
     </script>

@@ -47,8 +47,11 @@ import {
 import { getOverdueDays, type CsvImportItemRow } from './utils/format';
 import { navigateTo, parseHashRoute, type AppRoute } from './utils/router';
 import {
+  applyComfortModeToDocument,
   applyThemeToDocument,
+  loadComfortMode,
   loadThemePreference,
+  saveComfortMode,
   saveThemePreference,
   type ThemePreference,
 } from './utils/theme';
@@ -119,6 +122,12 @@ function App() {
   const cartRef = useRef<CartEntry[]>(cart);
   const [showCartModal, setShowCartModal] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
+  const [comfortMode, setComfortMode] = useState<boolean>(() => loadComfortMode());
+
+  useEffect(() => {
+    applyComfortModeToDocument(comfortMode);
+    saveComfortMode(comfortMode);
+  }, [comfortMode]);
 
   useEffect(() => {
     applyThemeToDocument(themePref);
@@ -815,6 +824,8 @@ function App() {
           cartCount={getCartTotalUnits(cart)}
           themePref={themePref}
           onChangeTheme={setThemePref}
+          comfortMode={comfortMode}
+          onToggleComfortMode={() => setComfortMode((v) => !v)}
           onNavigate={goTo}
           onOpenScanner={() => setShowGlobalScanner(true)}
           onOpenCart={() => setShowCartModal(true)}

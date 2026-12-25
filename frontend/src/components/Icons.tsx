@@ -437,6 +437,17 @@ export function IconClipboardCheck(props: IconProps) {
   );
 }
 
+export function IconType(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 18 9 6l5 12" />
+      <path d="M5.7 14h6.6" />
+      <path d="M16.5 14.5a2.5 2.5 0 1 1 3.5 2.3V18" />
+      <path d="M20 14.5v3.5" />
+    </Svg>
+  );
+}
+
 export function CategoryIllustration({
   category,
   size = 44,
