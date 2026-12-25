@@ -6,7 +6,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f6f5f0" />
+    <meta name="theme-color" content="#f5f5f7" />
     <script>
       (function () {
         try {
@@ -20,7 +20,7 @@
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', dark ? '#151513' : '#f6f5f0');
+          if (meta) meta.setAttribute('content', dark ? '#0f0f11' : '#f5f5f7');
           if (localStorage.getItem('qrdiwa_comfort_v1') === 'on') {
             document.documentElement.dataset.comfort = 'on';
           }

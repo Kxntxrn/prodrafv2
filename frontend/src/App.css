@@ -74,10 +74,10 @@
   top: 0;
   z-index: 40;
   height: 62px;
-  background: rgba(246, 245, 240, 0.86);
+  background: rgba(245, 245, 247, 0.86);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid rgba(24, 24, 27, 0.05);
   box-shadow: none;
   display: flex;
   align-items: center;
@@ -123,10 +123,10 @@
   height: 30px;
   border-radius: 9px;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-text);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 4px 12px -2px rgba(49, 130, 246, 0.42);
+    0 4px 12px -2px rgba(39, 39, 42, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -138,8 +138,8 @@
   gap: 3px;
   padding: 3px;
   border-radius: 999px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
+  background: #e9e9ee;
+  border: none;
   box-shadow: none;
 }
 
@@ -164,7 +164,7 @@
   background: #ffffff;
   color: var(--color-text-primary);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(25, 31, 40, 0.09);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06);
 }
 
 .nav-user-actions {
@@ -184,7 +184,7 @@
   border-radius: 999px;
   border: none;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-text);
   font-size: 13px;
   font-weight: 600;
   box-shadow: var(--btn-primary-shadow);
@@ -208,9 +208,9 @@
   width: 36px;
   height: 36px;
   border-radius: 999px;
-  border: 1px solid var(--border-color);
+  border: 1px solid transparent;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(25, 31, 40, 0.05);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
   color: var(--color-text-secondary);
   display: inline-flex;
   align-items: center;
@@ -225,7 +225,7 @@
   color: var(--color-primary);
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 4px 12px rgba(49, 130, 246, 0.14);
+    0 4px 12px rgba(39, 39, 42, 0.14);
 }
 
 .notif-badge {
@@ -237,14 +237,14 @@
   padding: 0 4px;
   border-radius: 999px;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-text);
   font-size: 10.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1.5px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(49, 130, 246, 0.35);
+  box-shadow: 0 2px 6px rgba(39, 39, 42, 0.35);
 }
 
 /* Glass Profile Menu Trigger Pill */
@@ -254,9 +254,9 @@
   gap: 8px;
   padding: 3px 12px 3px 3px;
   border-radius: 999px;
-  border: 1px solid var(--border-color);
+  border: 1px solid transparent;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(25, 31, 40, 0.05);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
   color: var(--color-text-primary);
   cursor: pointer;
 }
@@ -266,7 +266,7 @@
   background: rgba(255, 255, 255, 0.92);
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 4px 14px rgba(49, 130, 246, 0.14);
+    0 4px 14px rgba(39, 39, 42, 0.14);
 }
 
 .user-avatar {
@@ -316,8 +316,8 @@
   -webkit-backdrop-filter: var(--glass-blur-strong);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 18px 40px -10px rgba(25, 31, 40, 0.2),
-    0 2px 8px rgba(25, 31, 40, 0.06);
+    0 18px 40px -10px rgba(24, 24, 27, 0.2),
+    0 2px 8px rgba(24, 24, 27, 0.06);
   color: var(--color-text-primary);
   overflow: hidden;
 }
@@ -431,7 +431,7 @@
 }
 
 .notif-item:hover {
-  background: rgba(49, 130, 246, 0.06);
+  background: rgba(39, 39, 42, 0.06);
 }
 
 .notif-item-title {
@@ -531,7 +531,7 @@
 
 .profile-menu-item:hover,
 .profile-menu-item:focus-visible {
-  background: rgba(49, 130, 246, 0.08);
+  background: rgba(39, 39, 42, 0.08);
 }
 
 .profile-menu-item.danger {
@@ -562,7 +562,7 @@ dialog.modal-dialog {
   color: var(--color-text-primary);
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    0 24px 60px -12px rgba(25, 31, 40, 0.24);
+    0 24px 60px -12px rgba(24, 24, 27, 0.24);
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 0.22s;
@@ -663,7 +663,7 @@ dialog.modal-dialog[open]::backdrop {
 }
 
 .close-btn:hover {
-  background: rgba(49, 130, 246, 0.1);
+  background: rgba(39, 39, 42, 0.1);
   color: var(--color-primary);
 }
 
@@ -832,7 +832,7 @@ dialog.modal-dialog[open]::backdrop {
   color: var(--color-text-primary);
   font-size: 13px;
   outline: none;
-  box-shadow: inset 0 1px 2px rgba(25, 31, 40, 0.04);
+  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.04);
   transition:
     border-color var(--transition-fast),
     background-color var(--transition-fast),
@@ -887,7 +887,7 @@ dialog.modal-dialog[open]::backdrop {
   padding: 3px;
   gap: 2px;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 2px rgba(25, 31, 40, 0.04);
+  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.04);
 }
 
 .view-toggle-mobile {
@@ -916,7 +916,7 @@ dialog.modal-dialog[open]::backdrop {
   color: var(--color-primary);
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 2px 6px rgba(49, 130, 246, 0.14);
+    0 2px 6px rgba(39, 39, 42, 0.14);
 }
 
 /* Filter Chips — Frosted Liquid Pills */
@@ -937,8 +937,8 @@ dialog.modal-dialog[open]::backdrop {
 }
 
 .filter-chip {
-  background: rgba(255, 255, 255, 0.62);
-  border: 1px solid var(--glass-border);
+  background: #ffffff;
+  border: 1px solid transparent;
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 500;
@@ -951,25 +951,23 @@ dialog.modal-dialog[open]::backdrop {
   white-space: nowrap;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 1px 4px rgba(25, 31, 40, 0.04);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
 }
 
 .filter-chip:hover {
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--color-primary);
-  border-color: var(--color-primary-border);
+  background: #ececef;
+  color: var(--color-text-primary);
+  border-color: transparent;
 }
 
 .filter-chip.active {
   background: var(--btn-primary-bg);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--btn-primary-text);
   font-weight: 600;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 4px 12px -2px rgba(49, 130, 246, 0.36);
+    0 4px 12px -2px rgba(39, 39, 42, 0.36);
 }
 
 .filter-chip.available-chip.active .status-dot-green {
@@ -1048,8 +1046,8 @@ dialog.modal-dialog[open]::backdrop {
   text-align: left;
   width: 100%;
   min-width: 0;
-  background: var(--bg-card);
-  border: 1px solid var(--glass-border);
+  background: #ffffff;
+  border: 1px solid transparent;
   box-shadow: var(--glass-shadow);
   border-radius: 20px;
   padding: 0;
@@ -1089,14 +1087,14 @@ dialog.modal-dialog[open]::backdrop {
   height: 32px;
   padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid rgba(49, 130, 246, 0.18);
+  border: 1px solid rgba(39, 39, 42, 0.18);
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   color: var(--color-primary);
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 4px 12px rgba(25, 31, 40, 0.14);
+    0 4px 12px rgba(24, 24, 27, 0.14);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1111,13 +1109,13 @@ dialog.modal-dialog[open]::backdrop {
 
 .card-cart-btn:hover:not(:disabled) {
   background: #ffffff;
-  box-shadow: 0 6px 16px rgba(49, 130, 246, 0.24);
+  box-shadow: 0 6px 16px rgba(39, 39, 42, 0.24);
 }
 
 .card-cart-btn.in-cart {
   background: var(--btn-primary-bg);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--btn-primary-text);
   box-shadow: var(--btn-primary-shadow);
 }
 
@@ -1128,7 +1126,7 @@ dialog.modal-dialog[open]::backdrop {
 
 .item-card:hover {
   background: #ffffff;
-  border-color: var(--color-primary-border);
+  border-color: rgba(24, 24, 27, 0.08);
   box-shadow: var(--glass-shadow-hover);
 }
 
@@ -1154,9 +1152,9 @@ dialog.modal-dialog[open]::backdrop {
   width: 100%;
   height: 144px;
   border-radius: 14px;
-  border: 1px solid #ece9e1;
-  background: #f3f1ea;
-  color: #4e5968;
+  border: none;
+  background: #f5f5f7;
+  color: #71717a;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1220,8 +1218,8 @@ dialog.modal-dialog[open]::backdrop {
   justify-content: space-between;
   min-width: 0;
   gap: 8px;
-  border-top: 1px solid #f0ede5;
-  background: #fbfaf7;
+  border-top: 1px solid rgba(24, 24, 27, 0.04);
+  background: #fafafa;
   padding: 11px 18px;
 }
 
@@ -1334,13 +1332,13 @@ dialog.modal-dialog[open]::backdrop {
   height: 48px;
   border-radius: 12px;
   object-fit: cover;
-  border: 1px solid #ece9e1;
+  border: none;
   flex-shrink: 0;
-  background: #f3f1ea;
+  background: #f5f5f7;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #4e5968;
+  color: #71717a;
 }
 
 .item-list-main {
@@ -1439,7 +1437,7 @@ dialog.modal-dialog[open]::backdrop {
   padding: 42px 32px;
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    0 24px 56px -14px rgba(25, 31, 40, 0.16);
+    0 24px 56px -14px rgba(24, 24, 27, 0.16);
   text-align: center;
 }
 
@@ -1448,11 +1446,11 @@ dialog.modal-dialog[open]::backdrop {
   height: 54px;
   margin: 0 auto 20px;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-text);
   border-radius: 16px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.48),
-    0 10px 26px -6px rgba(49, 130, 246, 0.45);
+    0 10px 26px -6px rgba(39, 39, 42, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1484,8 +1482,8 @@ dialog.modal-dialog[open]::backdrop {
   font-size: 12px;
   font-weight: 500;
   color: var(--color-primary);
-  background: rgba(49, 130, 246, 0.08);
-  border: 1px solid rgba(49, 130, 246, 0.18);
+  background: rgba(39, 39, 42, 0.08);
+  border: 1px solid rgba(39, 39, 42, 0.18);
   border-radius: 999px;
   padding: 4px 11px;
   display: inline-flex;
@@ -1507,7 +1505,7 @@ dialog.modal-dialog[open]::backdrop {
   width: 100%;
   border: none;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-text);
   box-shadow: var(--btn-primary-shadow);
 }
 
@@ -1611,7 +1609,7 @@ dialog.modal-dialog[open]::backdrop {
   border-radius: 999px;
   padding: 6px 14px 6px 10px;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(25, 31, 40, 0.05);
+  box-shadow: 0 2px 8px rgba(24, 24, 27, 0.05);
   transition:
     background-color var(--transition-fast),
     color var(--transition-fast);
@@ -1685,7 +1683,7 @@ dialog.modal-dialog[open]::backdrop {
   color: var(--color-text-primary);
   font-size: 14px;
   outline: none;
-  box-shadow: inset 0 1px 2px rgba(25, 31, 40, 0.04);
+  box-shadow: inset 0 1px 2px rgba(24, 24, 27, 0.04);
   transition:
     border-color var(--transition-fast),
     background-color var(--transition-fast),
@@ -1711,7 +1709,7 @@ dialog.modal-dialog[open]::backdrop {
 .form-submit-btn {
   min-height: 44px;
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-text);
   border: none;
   padding: 10px 20px;
   border-radius: 999px;
@@ -1844,7 +1842,7 @@ dialog.modal-dialog[open]::backdrop {
   height: 2.5px;
   background: var(--color-primary);
   border-radius: 999px;
-  box-shadow: 0 1px 6px rgba(49, 130, 246, 0.45);
+  box-shadow: 0 1px 6px rgba(39, 39, 42, 0.45);
 }
 
 /* Tables — Frosted Liquid Glass Surface */
@@ -1884,7 +1882,7 @@ dialog.modal-dialog[open]::backdrop {
 }
 
 .admin-table tbody tr:nth-child(even) {
-  background: rgba(25, 31, 40, 0.025);
+  background: rgba(24, 24, 27, 0.025);
 }
 
 .admin-table tbody tr:hover {
@@ -1921,10 +1919,10 @@ dialog.modal-dialog[open]::backdrop {
 .btn-approve {
   background: var(--btn-primary-bg);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--btn-primary-text);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 3px 10px -2px rgba(49, 130, 246, 0.35);
+    0 3px 10px -2px rgba(39, 39, 42, 0.35);
 }
 
 .btn-approve:hover:not(:disabled) {
@@ -1950,7 +1948,7 @@ dialog.modal-dialog[open]::backdrop {
   border-color: var(--glass-border);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 1px 4px rgba(25, 31, 40, 0.05);
+    0 1px 4px rgba(24, 24, 27, 0.05);
 }
 
 .btn-edit:hover:not(:disabled) {
@@ -2279,7 +2277,7 @@ dialog.modal-dialog[open]::backdrop {
   padding: 12px 18px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 14px 34px -8px rgba(25, 31, 40, 0.22);
+    0 14px 34px -8px rgba(24, 24, 27, 0.22);
   z-index: 300;
   display: flex;
   align-items: center;
@@ -2332,7 +2330,7 @@ dialog.modal-dialog[open]::backdrop {
   max-width: 340px;
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    0 24px 54px -10px rgba(25, 31, 40, 0.25);
+    0 24px 54px -10px rgba(24, 24, 27, 0.25);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2350,7 +2348,7 @@ dialog.modal-dialog[open]::backdrop {
 }
 
 .action-popup-circle.loading {
-  border: 3px solid rgba(49, 130, 246, 0.16);
+  border: 3px solid rgba(39, 39, 42, 0.16);
   border-top-color: var(--color-primary);
   animation: statusSpin 1s linear infinite;
 }
@@ -2404,7 +2402,7 @@ dialog.modal-dialog[open]::backdrop {
   background: var(--bg-card);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px dashed rgba(49, 130, 246, 0.24);
+  border: 1px dashed rgba(39, 39, 42, 0.24);
   border-radius: 22px;
   color: var(--color-text-secondary);
 }
@@ -2869,13 +2867,11 @@ dialog.modal-dialog[open]::backdrop {
     bottom: calc(10px + env(safe-area-inset-bottom));
     z-index: 40;
     border-radius: 28px;
-    background: rgba(255, 255, 255, 0.94);
+    background: rgba(255, 255, 255, 0.92);
     backdrop-filter: var(--glass-blur-strong);
     -webkit-backdrop-filter: var(--glass-blur-strong);
-    border: 1px solid var(--border-color);
-    box-shadow:
-      0 12px 32px -8px rgba(25, 31, 40, 0.16),
-      0 2px 8px rgba(25, 31, 40, 0.06);
+    border: 1px solid rgba(24, 24, 27, 0.06);
+    box-shadow: 0 8px 28px -8px rgba(24, 24, 27, 0.14);
     padding: 6px 8px;
   }
 
@@ -2915,14 +2911,14 @@ dialog.modal-dialog[open]::backdrop {
   }
 
   .mobile-tab-btn.active {
-    background: rgba(49, 130, 246, 0.11);
+    background: rgba(39, 39, 42, 0.11);
     color: var(--color-primary);
     font-weight: 600;
   }
 
   .mobile-tab-btn.scan-cta {
     background: var(--btn-primary-bg);
-    color: #ffffff;
+    color: var(--btn-primary-text);
     font-weight: 600;
     padding: 9px 14px;
     border-radius: 20px;
@@ -2930,12 +2926,12 @@ dialog.modal-dialog[open]::backdrop {
     min-width: 78px;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.45),
-      0 10px 22px -4px rgba(49, 130, 246, 0.48);
+      0 10px 22px -4px rgba(39, 39, 42, 0.48);
   }
 
   .mobile-tab-btn.scan-cta:hover {
     background: var(--btn-primary-bg-hover);
-    color: #ffffff;
+    color: var(--btn-primary-text);
   }
 
   .notification-toast {
@@ -2989,7 +2985,7 @@ dialog.modal-dialog[open]::backdrop {
   height: 34px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 6px rgba(25, 31, 40, 0.04);
+    0 2px 6px rgba(24, 24, 27, 0.04);
 }
 
 .glass-select-pill:focus-within {
@@ -3036,13 +3032,13 @@ dialog.modal-dialog[open]::backdrop {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.45);
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-text);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    0 14px 32px -6px rgba(49, 130, 246, 0.5);
+    0 14px 32px -6px rgba(39, 39, 42, 0.5);
   transition: transform var(--transition-fast);
 }
 
@@ -3097,8 +3093,8 @@ dialog.modal-dialog[open]::backdrop {
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
-  background: #f3f1ea;
-  color: #4e5968;
+  background: #f5f5f7;
+  color: #71717a;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3263,7 +3259,7 @@ dialog.modal-dialog[open]::backdrop {
   background: rgba(255, 255, 255, 0.94);
   color: var(--color-primary);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(49, 130, 246, 0.14);
+  box-shadow: 0 2px 8px rgba(39, 39, 42, 0.14);
 }
 
 .scanner-feedback {
@@ -3421,7 +3417,7 @@ dialog.modal-dialog[open]::backdrop {
   font-weight: 600;
   box-shadow:
     inset 0 1px 0 #ffffff,
-    0 2px 8px rgba(49, 130, 246, 0.14);
+    0 2px 8px rgba(39, 39, 42, 0.14);
 }
 
 .borrowings-tab-count {
@@ -3515,7 +3511,7 @@ dialog.modal-dialog[open]::backdrop {
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  border: 1px solid rgba(25, 31, 40, 0.12);
+  border: 1px solid rgba(24, 24, 27, 0.12);
   background: rgba(255, 255, 255, 0.9);
   color: var(--color-text-muted);
   display: inline-flex;
@@ -3816,16 +3812,16 @@ dialog.modal-dialog[open]::backdrop {
   }
 }
 
-/* ===== Warm Charcoal / Nordic Night — Dark Mode Surface Overrides ===== */
+/* ===== Deep Graphite Tonal Layering — Dark Mode Surface Overrides ===== */
 :root[data-theme='dark'] .navbar {
-  background: rgba(21, 21, 19, 0.88);
-  border-bottom-color: var(--border-color);
+  background: rgba(15, 15, 17, 0.86);
+  border-bottom-color: rgba(255, 255, 255, 0.06);
   box-shadow: none;
 }
 
 :root[data-theme='dark'] .desktop-nav {
-  background: #252521;
-  border-color: var(--border-color);
+  background: #202024;
+  border: none;
   box-shadow: none;
 }
 
@@ -3834,32 +3830,32 @@ dialog.modal-dialog[open]::backdrop {
 }
 
 :root[data-theme='dark'] .desktop-nav-link.active {
-  background: #33322d;
-  color: #f4f3ef;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.36);
+  background: #2c2c31;
+  color: #f4f4f5;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
 }
 
 :root[data-theme='dark'] .notif-btn,
 :root[data-theme='dark'] .profile-trigger {
-  background: #1f1f1c;
-  border-color: var(--border-color);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  background: #1b1b1f;
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 :root[data-theme='dark'] .notif-btn:hover,
 :root[data-theme='dark'] .profile-trigger:hover {
-  background: #2a2a25;
-  border-color: var(--border-strong);
+  background: #27272c;
+  border-color: transparent;
 }
 
 :root[data-theme='dark'] .notif-badge {
-  border-color: #151513;
+  border-color: #0f0f11;
 }
 
 :root[data-theme='dark'] .top-popover,
 :root[data-theme='dark'] dialog.modal-dialog {
-  background: #1f1f1c;
-  border-color: #35342e;
+  background: #1c1c20;
+  border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.72);
 }
 
@@ -3867,25 +3863,25 @@ dialog.modal-dialog[open]::backdrop {
 :root[data-theme='dark'] .form-input,
 :root[data-theme='dark'] .glass-select-pill,
 :root[data-theme='dark'] .view-toggle {
-  background: #1f1f1c;
-  border-color: var(--border-color);
+  background: #1b1b1f;
+  border-color: rgba(255, 255, 255, 0.08);
   color: var(--color-text-primary);
 }
 
 :root[data-theme='dark'] .search-input:focus,
 :root[data-theme='dark'] .form-input:focus {
-  background: #252521;
-  border-color: var(--color-primary);
+  background: #232328;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 :root[data-theme='dark'] .glass-select-pill select option {
-  background: #1f1f1c;
-  color: #f4f3ef;
+  background: #18181b;
+  color: #f4f4f5;
 }
 
 :root[data-theme='dark'] .view-toggle-btn.active {
-  background: #33322d;
-  color: #f4f3ef;
+  background: #2d2d33;
+  color: #f4f4f5;
   box-shadow: none;
 }
 
@@ -3893,8 +3889,8 @@ dialog.modal-dialog[open]::backdrop {
 :root[data-theme='dark'] .preset-chip,
 :root[data-theme='dark'] .btn-edit,
 :root[data-theme='dark'] .close-btn {
-  background: #1f1f1c;
-  border-color: var(--border-color);
+  background: #1b1b1f;
+  border-color: transparent;
   color: var(--color-text-secondary);
 }
 
@@ -3902,13 +3898,13 @@ dialog.modal-dialog[open]::backdrop {
 :root[data-theme='dark'] .preset-chip:hover:not(:disabled),
 :root[data-theme='dark'] .btn-edit:hover:not(:disabled),
 :root[data-theme='dark'] .close-btn:hover {
-  background: #2b2b27;
+  background: #27272c;
   color: var(--color-text-primary);
 }
 
 :root[data-theme='dark'] .favorite-chip.active {
-  background: rgba(251, 191, 36, 0.18);
-  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(251, 191, 36, 0.36);
   color: #fde68a;
 }
 
@@ -3925,14 +3921,14 @@ dialog.modal-dialog[open]::backdrop {
 :root[data-theme='dark'] .unit-qr-banner,
 :root[data-theme='dark'] .action-popup-card,
 :root[data-theme='dark'] .notification-toast {
-  background: #1f1f1c;
-  border-color: var(--border-color);
+  background: #18181b;
+  border-color: transparent;
   box-shadow: var(--glass-shadow);
 }
 
 :root[data-theme='dark'] .item-card-footer {
-  background: #1a1a17;
-  border-top-color: #2c2b26;
+  background: #141417;
+  border-top-color: rgba(255, 255, 255, 0.04);
 }
 
 :root[data-theme='dark'] .item-card-media,
@@ -3943,69 +3939,69 @@ dialog.modal-dialog[open]::backdrop {
 :root[data-theme='dark'] .borrowings-tabs,
 :root[data-theme='dark'] .tab-nav,
 :root[data-theme='dark'] .scanner-mode-tabs {
-  background: #272723;
-  border-color: #34332e;
-  color: #c5c2b9;
+  background: #232328;
+  border-color: transparent;
+  color: #a1a1aa;
 }
 
 :root[data-theme='dark'] .item-card-corner-status {
-  background: rgba(24, 24, 21, 0.92);
-  border-color: var(--border-strong);
+  background: rgba(18, 18, 22, 0.9);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 :root[data-theme='dark'] .card-fav-btn {
-  background: rgba(24, 24, 21, 0.9);
-  border-color: var(--border-strong);
-  color: #939086;
+  background: rgba(18, 18, 22, 0.88);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #a1a1aa;
 }
 
 :root[data-theme='dark'] .card-fav-btn.active {
   background: rgba(120, 53, 15, 0.72);
-  border-color: rgba(251, 191, 36, 0.48);
+  border-color: rgba(251, 191, 36, 0.42);
   color: #fcd34d;
 }
 
 :root[data-theme='dark'] .card-cart-btn {
-  background: rgba(24, 24, 21, 0.92);
-  border-color: var(--border-strong);
-  color: #6faaff;
+  background: rgba(18, 18, 22, 0.9);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f4f4f5;
 }
 
 :root[data-theme='dark'] .card-cart-btn:hover:not(:disabled) {
-  background: #2f2f2a;
+  background: #2c2c32;
 }
 
 :root[data-theme='dark'] .card-cart-btn.in-cart {
   background: var(--btn-primary-bg);
-  color: #ffffff;
+  color: var(--btn-primary-text);
   border-color: transparent;
 }
 
 :root[data-theme='dark'] .borrowings-tab.active,
 :root[data-theme='dark'] .tab-btn.active,
 :root[data-theme='dark'] .scanner-mode-tab.active {
-  background: #33322d;
-  color: #f4f3ef;
+  background: #2d2d33;
+  color: #f4f4f5;
   box-shadow: none;
 }
 
 :root[data-theme='dark'] .mobile-bottom-nav {
-  background: rgba(26, 26, 23, 0.94);
-  border-color: #35342e;
-  box-shadow: 0 16px 38px -10px rgba(0, 0, 0, 0.8);
+  background: rgba(24, 24, 27, 0.92);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.75);
 }
 
 :root[data-theme='dark'] .admin-table th {
-  background: #252521;
-  border-bottom-color: var(--border-color);
+  background: #202024;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
 }
 
 :root[data-theme='dark'] .admin-table td {
-  border-bottom-color: #2b2a26;
+  border-bottom-color: rgba(255, 255, 255, 0.05);
 }
 
 :root[data-theme='dark'] .admin-table tbody tr:nth-child(even) {
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(255, 255, 255, 0.02);
 }
 
 :root[data-theme='dark'] .admin-table tbody tr:hover {
@@ -4013,32 +4009,32 @@ dialog.modal-dialog[open]::backdrop {
 }
 
 :root[data-theme='dark'] .google-btn {
-  background: #252521;
-  border-color: var(--border-strong);
-  color: #f4f3ef;
+  background: #232328;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f4f4f5;
 }
 
 :root[data-theme='dark'] .google-btn:hover:not(:disabled) {
-  background: #2e2e29;
+  background: #2c2c32;
 }
 
 :root[data-theme='dark'] dialog.modal-dialog::backdrop {
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: rgba(0, 0, 0, 0.62);
 }
 
 :root[data-theme='dark'] .floating-cart-bar {
-  box-shadow: 0 14px 32px -6px rgba(49, 130, 246, 0.45);
+  box-shadow: 0 12px 30px -6px rgba(0, 0, 0, 0.55);
 }
 
 :root[data-theme='dark'] .inventory-toolbar {
-  background: #1f1f1c;
-  border-color: var(--border-color);
+  background: #18181b;
+  border-color: transparent;
 }
 
 :root[data-theme='dark'] .search-kbd {
-  background: #2a2a25;
-  border-color: var(--border-strong);
-  color: #c5c2b9;
+  background: #26262b;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #a1a1aa;
 }
 
 /* ===== Comfort Mode Toggle Switch (Profile Popover) ===== */
@@ -4086,7 +4082,7 @@ dialog.modal-dialog[open]::backdrop {
 }
 
 .ios-switch.on {
-  background: var(--color-primary);
+  background: #16a34a;
 }
 
 .ios-switch-thumb {

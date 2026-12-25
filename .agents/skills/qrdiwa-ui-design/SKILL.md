@@ -15,22 +15,24 @@ Follow this checklist whenever building or editing UI in `frontend/src/`.
 
 ## 1. Design Tokens (`frontend/src/index.css`)
 
-- **Light Mode — Toss Clean Card × Warm Nordic Paper:**
-  - Warm paper canvas: `--bg-base` (`#f6f5f0`, no heavy radial mesh gradient on `body`)
-  - Crisp clean cards & surfaces: `--bg-surface` (`#ffffff`), `--bg-card` (`#ffffff`), `--bg-subtle` (`#f1efe9`)
-  - Warm hairlines & soft Toss elevation: `--border-color` (`#e6e3da`), `--glass-shadow`
+- **Light Mode — Calm Neutral Minimal (Soft Tonal Layering):**
+  - Neutral alabaster canvas: `--bg-base` (`#f5f5f7`, no radial mesh gradient on `body`)
+  - Borderless tonal cards & surfaces: `--bg-surface` (`#ffffff`), `--bg-card` (`#ffffff`), `--bg-subtle` (`#ebebef`), `--bg-muted` (`#e9e9ee`)
+  - Whisper hairlines & minimal shadow: `--border-color` (`rgba(24,24,27,0.07)`), `--glass-shadow`
   - Subtle blur (`--glass-blur`) reserved for sticky navbar, mobile floating dock, and popovers
-  - Warm ink: `--color-text-primary` (`#191f28`) / `--color-text-secondary` (`#4e5968`) / `--color-text-muted` (`#6b7684`)
-- **Primary Toss Blue** for CTAs, active filter chips, brand mark, and elevated QR scan CTA:
-  - `--color-primary` (`#3182f6`), hover `--color-primary-hover` (`#1b64da`), shadow `--btn-primary-shadow`
+  - Neutral ink: `--color-text-primary` (`#18181b`) / `--color-text-secondary` (`#52525b`) / `--color-text-muted` (`#71717a`)
+- **Primary Graphite** so semantic status badges pop immediately:
+  - Light: `--color-primary` (`#27272a`), `--btn-primary-bg` (`#27272a`), `--btn-primary-text` (`#ffffff`)
+  - Dark: `--color-primary` (`#f4f4f5`), `--btn-primary-bg` (`#f4f4f5`), `--btn-primary-text` (`#18181b`)
+  - Always pair `background: var(--btn-primary-bg)` with `color: var(--btn-primary-text)` for WCAG AAA contrast in both modes.
 - **Crisp Semantic Tints** for status pills, alerts, and Admin KPI icons:
   - Available (`ว่าง`): `--color-success-dot` (`#16a34a`), `--color-success-bg`, `--color-success` (`#15803d`)
   - Out/Overdue (`หมด`): `--color-danger-dot` (`#ef4444`), `--color-danger-bg`, `--color-danger` (`#dc2626`)
   - Warning/Maintenance: `--color-warning-dot` (`#f59e0b`), `--color-warning-bg`, `--color-warning` (`#b45309`)
 - Typography: Apple-feel stack (`-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Anuphan', system-ui, sans-serif`) and `.font-mono` (`Source Code Pro` with `tabular-nums`) for stock counts, serial numbers, IDs, dates, and keyboard shortcuts.
-- **Dark Mode — Warm Charcoal / Nordic Night (`:root[data-theme='dark']`):**
-  - Switched via `Light / Dark / System` control inside the Profile Popover Menu (`frontend/src/utils/theme.ts`), with FOUC-prevention script in `frontend/index.html`.
-  - Warm charcoal canvas (`#151513`), elevated cards (`#1f1f1c`), warm hairline borders (`#302f2a`), Toss Blue `#5299ff` accent, and readable warm ink (`#f4f3ef` / `#c5c2b9` / `#939086`).
+- **Dark Mode — Deep Graphite Tonal Layering (`:root[data-theme='dark']`):**
+  - Default follows system (`system`), switchable via `Light / Dark / System` control inside the Profile Popover Menu (`frontend/src/utils/theme.ts`), with FOUC-prevention script in `frontend/index.html`.
+  - Deep graphite canvas (`#0f0f11`), tonal cards (`#18181b`), recessed wells (`#232328`), light-graphite primary CTA (`#f4f4f5` with `#18181b` ink), and readable ink (`#f4f4f5` / `#a1a1aa` / `#71717a`).
   - **QR scan safety:** always keep QR code preview frames (`QRCodeCard`, print windows) on crisp `#ffffff` background in both light and dark modes.
 - **Comfort Mode (`:root[data-comfort='on']`):**
   - Toggleable `โหมดอ่านง่าย` switch in the Profile Popover Menu (`frontend/src/utils/theme.ts`), persisted in `localStorage` (`qrdiwa_comfort_v1`) with FOUC init in `frontend/index.html`.
