@@ -15,21 +15,22 @@ Follow this checklist whenever building or editing UI in `frontend/src/`.
 
 ## 1. Design Tokens (`frontend/src/index.css`)
 
-- **Light Mode — iOS 26/27 Liquid Glass (Apple Sky Blue):**
-  - Daylight sky mesh canvas: `--bg-base` (`#eef4fb`) with soft radial ambient sky-blue/periwinkle/aqua washes
-  - Frosted translucent glass surfaces: `--bg-surface` (`rgba(255,255,255,0.72)`), `--bg-card` (`rgba(255,255,255,0.68)`), `--bg-surface-strong` (`rgba(255,255,255,0.86)`)
-  - Optical blur & specular rims: `--glass-blur`, `--glass-blur-strong`, `--glass-border`, `--glass-shadow`, `--glass-shadow-hover`
-  - Ink: `--color-text-primary` (`#0f172a`) / `--color-text-secondary` (`#475569`) / `--color-text-muted` (`#64748b`)
-- **Primary Apple Sky Blue** for CTAs, active filter chips, active nav pills, brand mark, and elevated QR scan CTA:
-  - `--color-primary` (`#0066eb`), hover `--color-primary-hover` (`#0055cc`), gradient `--btn-primary-bg`, shadow `--btn-primary-shadow`
-- **iOS Luminous Frosted Semantic Tints** for status pills, alerts, and Admin KPI icons:
-  - Available (`ว่าง`): `--color-success-dot` (`#10b981`), `--color-success-bg`, `--color-success` (`#047857`)
-  - Out/Overdue (`หมด`): `--color-danger-dot` (`#ff3b30`), `--color-danger-bg`, `--color-danger` (`#c81e1e`)
-  - Warning/Maintenance: `--color-warning-dot` (`#ff9500`), `--color-warning-bg`, `--color-warning` (`#b45309`)
-- Typography: `IBM Plex Sans Thai` for UI copy and `.font-mono` (`Source Code Pro` with `tabular-nums`) for stock counts, serial numbers, IDs, dates, and keyboard shortcuts.
-- **Dark Mode — iOS 26/27 Midnight Liquid Glass (`:root[data-theme='dark']`):**
+- **Light Mode — Toss Clean Card × Warm Nordic Paper:**
+  - Warm paper canvas: `--bg-base` (`#f6f5f0`, no heavy radial mesh gradient on `body`)
+  - Crisp clean cards & surfaces: `--bg-surface` (`#ffffff`), `--bg-card` (`#ffffff`), `--bg-subtle` (`#f1efe9`)
+  - Warm hairlines & soft Toss elevation: `--border-color` (`#e6e3da`), `--glass-shadow`
+  - Subtle blur (`--glass-blur`) reserved for sticky navbar, mobile floating dock, and popovers
+  - Warm ink: `--color-text-primary` (`#191f28`) / `--color-text-secondary` (`#4e5968`) / `--color-text-muted` (`#6b7684`)
+- **Primary Toss Blue** for CTAs, active filter chips, brand mark, and elevated QR scan CTA:
+  - `--color-primary` (`#3182f6`), hover `--color-primary-hover` (`#1b64da`), shadow `--btn-primary-shadow`
+- **Crisp Semantic Tints** for status pills, alerts, and Admin KPI icons:
+  - Available (`ว่าง`): `--color-success-dot` (`#16a34a`), `--color-success-bg`, `--color-success` (`#15803d`)
+  - Out/Overdue (`หมด`): `--color-danger-dot` (`#ef4444`), `--color-danger-bg`, `--color-danger` (`#dc2626`)
+  - Warning/Maintenance: `--color-warning-dot` (`#f59e0b`), `--color-warning-bg`, `--color-warning` (`#b45309`)
+- Typography: Apple-feel stack (`-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Anuphan', system-ui, sans-serif`) and `.font-mono` (`Source Code Pro` with `tabular-nums`) for stock counts, serial numbers, IDs, dates, and keyboard shortcuts.
+- **Dark Mode — Warm Charcoal / Nordic Night (`:root[data-theme='dark']`):**
   - Switched via `Light / Dark / System` control inside the Profile Popover Menu (`frontend/src/utils/theme.ts`), with FOUC-prevention script in `frontend/index.html`.
-  - Deep midnight canvas (`#0b1220`), smoked frosted glass panels (`rgba(15,25,44,0.76)`), specular rims, Sky Blue `#3b9cff` primary, and readable ink (`#f1f5f9` / `#cbd5e1` / `#94a3b8`).
+  - Warm charcoal canvas (`#151513`), elevated cards (`#1f1f1c`), warm hairline borders (`#302f2a`), Toss Blue `#5299ff` accent, and readable warm ink (`#f4f3ef` / `#c5c2b9` / `#939086`).
   - **QR scan safety:** always keep QR code preview frames (`QRCodeCard`, print windows) on crisp `#ffffff` background in both light and dark modes.
 - **Comfort Mode (`:root[data-comfort='on']`):**
   - Toggleable `โหมดอ่านง่าย` switch in the Profile Popover Menu (`frontend/src/utils/theme.ts`), persisted in `localStorage` (`qrdiwa_comfort_v1`) with FOUC init in `frontend/index.html`.

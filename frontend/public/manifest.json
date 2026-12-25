@@ -4,8 +4,8 @@
   "description": "ระบบยืม-คืนพัสดุอุปกรณ์รายชิ้นด้วย QR Code",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#eef4fb",
-  "theme_color": "#0066eb",
+  "background_color": "#f6f5f0",
+  "theme_color": "#3182f6",
   "icons": [
     {
       "src": "/icon-192.png",

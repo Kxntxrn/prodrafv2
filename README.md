@@ -1,7 +1,7 @@
 # QRdiwa — ระบบยืม-คืนพัสดุอุปกรณ์รายชิ้นด้วย QR Code
 
 [![CI](https://github.com/Kxntxrn/prodrafv2/actions/workflows/ci.yml/badge.svg)](https://github.com/Kxntxrn/prodrafv2/actions/workflows/ci.yml)
-[![Firebase Hosting](https://img.shields.io/badge/Live-qrcodeborrowdiwa.web.app-0066eb?logo=firebase&logoColor=white)](https://qrcodeborrowdiwa.web.app)
+[![Firebase Hosting](https://img.shields.io/badge/Live-qrcodeborrowdiwa.web.app-3182f6?logo=firebase&logoColor=white)](https://qrcodeborrowdiwa.web.app)
 ![React 19](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?logo=typescript&logoColor=white)
 ![Vite 8](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
@@ -26,7 +26,7 @@
 
 ### 2. ประสบการณ์ผู้ใช้ (UX & PWA)
 
-- **ดีไซน์ iOS 26/27 Liquid Glass (Apple Sky Blue + Dark Mode + โหมดอ่านง่าย)** — รองรับทั้งโหมดสว่าง, **Midnight Liquid Glass Dark Mode** และ **โหมดอ่านง่าย (Comfort Mode: ตัวอักษรใหญ่ขึ้น พื้นหลังคมชัดขึ้น ลดความโปร่งใส)** สลับได้ใน Profile Popover Menu พร้อมกัน FOUC และคงพื้นหลัง QR เป็นสีขาวเพื่อให้สแกนติดเสมอ, **Option B Top-Nav** บนเดสก์ท็อป (`max-width: 1280px`), **Mobile B2 กริด 2 คอลัมน์** พร้อม **Floating Liquid Glass Bottom Dock** และชุดไอคอน SVG เฉพาะตัว (`Icons.tsx`, ไม่ใช้อีโมจิ)
+- **ดีไซน์ Toss Clean Card × Warm Nordic + ฟอนต์ฟีล Apple (`SF Pro` / `Anuphan`)** — พื้นหลังครีมอุ่น `#f6f5f0` คู่การ์ดขาวสะอาด `#ffffff` อ่านง่ายไม่แสบตา พร้อม **Warm Charcoal Dark Mode** และ **โหมดอ่านง่าย (Comfort Mode)** สลับได้ใน Profile Popover Menu (คงพื้นหลัง QR เป็นสีขาวเพื่อให้สแกนติดเสมอ), **Option B Top-Nav** บนเดสก์ท็อป (`max-width: 1280px`), **Mobile B2 กริด 2 คอลัมน์** พร้อม **Floating Bottom Dock** และชุดไอคอน SVG เฉพาะตัว (`Icons.tsx`, ไม่ใช้อีโมจิ)
 - **รองรับคลังสินค้าขนาดใหญ่ (200–300+ รายการ)** — แถบสรุป 3 ช่องประหยัดพื้นที่, ค้นหาได้ทั้งชื่อ/รายละเอียด/สถานที่ (รองรับคีย์ลัด `⌘K` / `Ctrl+K`), **ปักหมุดรายการโปรด (Favorites)** ขึ้นบนสุดอัตโนมัติ (เก็บใน `localStorage`), **กรองตามห้อง/สถานที่ (`location`)**, **จัดเรียง** (`ล่าสุด` / `พร้อมยืมมาก→น้อย` / `ใกล้หมด` / `ชื่อ ก–ฮ`), ปุ่มกรอง **พร้อมยืมเท่านั้น**, ชิปหมวดหมู่ภาษาไทย, สลับมุมมอง Grid/List, ปุ่ม **ล้างตัวกรองทั้งหมด** และแบ่งโหลดทีละ 24 รายการ
 - **หน้ารายการยืมของฉัน (My Borrowings)** — แยกแท็บ **`กำลังยืมอยู่`** / **`ประวัติที่คืนแล้ว`** พร้อมป้ายนับถอยหลังวันคืนแบบเรียลไทม์ (`เกินกำหนด` / `ครบกำหนดวันนี้` / `เหลือ X วัน`), **เลือกคืนหลายรายการพร้อมกัน (Batch Return)**, ปุ่ม **`ยืมซ้ำ`** สำหรับรายการที่คืนแล้ว, ปุ่มเลื่อนวันคืน/คืนอุปกรณ์ และปุ่มทางลัดไปเลือกดูอุปกรณ์เมื่อไม่มีรายการ
 - **รูปภาพอุปกรณ์ (Item Photo)** — อัปโหลดรูปจากมือถือ/คอม (ย่อขนาดอัตโนมัติไม่เกิน 480px JPEG ≤ 145KB ไม่ต้องเสียค่า Storage) หรือวางลิงก์ `https://`
@@ -144,7 +144,7 @@ prodrafv2/
 │   │   │                            # borrowPresets.ts + unit tests (*.test.ts)
 │   │   ├── App.tsx                  # State หลัก, Borrow Cart, Action Status Popup, Notifications, Route Guard
 │   │   ├── App.css                  # สไตล์เลย์เอาต์ Top-Nav, Liquid Glass Cards และคอมโพเนนต์
-│   │   └── index.css                # Design Tokens (iOS 26/27 Liquid Glass — Apple Sky Blue)
+│   │   └── index.css                # Design Tokens (Toss Clean Card × Warm Nordic + Apple Typography)
 │   ├── Dockerfile
 │   ├── index.html
 │   └── package.json

@@ -59,7 +59,7 @@ export function applyThemeToDocument(pref: ThemePreference): 'light' | 'dark' {
     document.documentElement.style.colorScheme = resolved;
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) {
-      meta.content = resolved === 'dark' ? '#0b1220' : '#eef4fb';
+      meta.content = resolved === 'dark' ? '#151513' : '#f6f5f0';
     }
   }
   return resolved;

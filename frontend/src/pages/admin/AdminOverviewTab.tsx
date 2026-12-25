@@ -253,7 +253,7 @@ export function AdminOverviewTab({
                     cy="58"
                     r={stockDistribution.radius}
                     fill="none"
-                    stroke="#0066eb"
+                    stroke="#3182f6"
                     strokeWidth="12"
                     strokeDasharray={`${stockDistribution.borrowLen} ${stockDistribution.circumference}`}
                     strokeDashoffset={-stockDistribution.availLen}
@@ -298,7 +298,7 @@ export function AdminOverviewTab({
                 <strong className="font-mono">{stockDistribution.availablePieces}</strong>
               </div>
               <div className="donut-legend-row">
-                <span className="donut-dot" style={{ background: '#0066eb' }} />
+                <span className="donut-dot" style={{ background: '#3182f6' }} />
                 <span>ถูกยืม / ไม่ว่าง</span>
                 <strong className="font-mono">{stockDistribution.borrowedPieces}</strong>
               </div>
